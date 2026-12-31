@@ -2896,6 +2896,15 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
+    app.use((req, _res, next) => {
+      if (!req.path.startsWith('/api/') && !req.path.startsWith('/media/')) {
+        const match = req.url.match(/\/((?:assets|src\/assets)\/[^?#]+)(.*)/);
+        if (match) {
+          req.url = `/${match[1]}${match[2] || ''}`;
+        }
+      }
+      next();
+    });
     app.use(express.static(distDir));
     app.get('*', (req, res) => {
       if (req.path.startsWith('/api/') || req.path.startsWith('/media/')) {

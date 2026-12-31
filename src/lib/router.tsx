@@ -12,7 +12,11 @@ const RouterContext = createContext<RouterContextValue>({
   navigate: () => {},
 });
 
-const APP_BASE = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+const RAW_BASE = (import.meta.env.BASE_URL || '/').trim();
+const APP_BASE =
+  !RAW_BASE || RAW_BASE === '/' || RAW_BASE === './' || RAW_BASE === '.'
+    ? ''
+    : RAW_BASE.replace(/\/+$/, '');
 
 function stripBase(pathname: string): string {
   const clean = pathname || '/';
