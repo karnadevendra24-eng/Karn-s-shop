@@ -1,0 +1,810 @@
+{
+  "users": [
+    {
+      "id": "usr-74e592798eceee18",
+      "email": "karnbrothers1234567890@gmail.com",
+      "displayName": "Ritik Karn",
+      "passwordHash": "scrypt$16384$8$1$1b05ab7b93e7e55f664df1f0963776b5$49043551e52213b732a952b271a33447a6c74e21dea4778a9d622d6c13ff39d6b49a16b2078993a8eb0b0f45fe630734401ea4602b1517d325f205233d72599e",
+      "emailVerified": true,
+      "status": "ACTIVE",
+      "isAdmin": false,
+      "createdAt": "2026-12-31T12:24:49.797Z",
+      "updatedAt": "2026-12-31T12:24:49.797Z",
+      "lastLoginAt": "2026-12-31T12:24:49.797Z"
+    },
+    {
+      "id": "usr-cccbaea2eab5efae",
+      "email": "karnadevendra24@gmail.com",
+      "displayName": "Master Admin",
+      "passwordHash": "scrypt$16384$8$1$d3d77e13a5e41de8ce93ede021c55204$e5462c930e3706ebe7091a1d4e862c0f751c3b4953d51f2040ccf6282b5b0302badf276e8eedc51d6ff49528f10c004b696ae1fe5aa6e4d24bca7405a5860b50",
+      "emailVerified": true,
+      "status": "ACTIVE",
+      "isAdmin": true,
+      "createdAt": "2026-12-31T12:39:54.812Z",
+      "updatedAt": "2026-12-31T12:39:54.812Z",
+      "lastLoginAt": "2026-12-31T12:49:24.788Z"
+    }
+  ],
+  "adminProfiles": [
+    {
+      "userId": "usr-cccbaea2eab5efae",
+      "email": "karnadevendra24@gmail.com",
+      "displayName": "Master Admin",
+      "role": "MASTER_ADMIN",
+      "permissions": [
+        "VIEW_OVERVIEW",
+        "MANAGE_PRODUCTS",
+        "MANAGE_CLASSES",
+        "MANAGE_COUPONS",
+        "VIEW_ORDERS",
+        "VERIFY_PAYMENTS",
+        "MANAGE_UPI_SETTINGS",
+        "MANAGE_CUSTOMERS",
+        "MANAGE_ADMINS",
+        "MANAGE_WEBSITE_SETTINGS",
+        "VIEW_REPORTS",
+        "VIEW_AUDIT_LOGS"
+      ],
+      "active": true,
+      "createdAt": "2026-12-31T12:39:54.812Z",
+      "updatedAt": "2026-12-31T12:39:54.812Z"
+    }
+  ],
+  "sessions": [
+    {
+      "id": "ses-070217e7218c093a",
+      "tokenHash": "a94e4b1aed44e359ca32d2ee37e35e9de649996be3d05fed38d764b2147991ee",
+      "userId": "usr-74e592798eceee18",
+      "createdAt": "2026-12-31T12:24:49.879Z",
+      "expiresAt": "2027-01-07T12:24:49.879Z",
+      "lastSeenAt": "2026-12-31T12:41:37.963Z",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "ip": "2409:40e4:10b0:4553:c02b:1613:6f1a:455e"
+    },
+    {
+      "id": "ses-158d55aa9de6f1d7",
+      "tokenHash": "ae9637c47abd7a5dbc30cbf719618ccf773b0b1f9d51e873e966b90202ae734d",
+      "userId": "usr-cccbaea2eab5efae",
+      "createdAt": "2026-12-31T12:39:54.900Z",
+      "expiresAt": "2027-01-07T12:39:54.900Z",
+      "lastSeenAt": "2026-12-31T12:49:24.686Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "ip": "2409:40e4:10b0:4553:c02b:1613:6f1a:455e"
+    },
+    {
+      "id": "ses-80faab85de2e58ea",
+      "tokenHash": "432c0e77b891b99cca295edc5a80b898e03d60bac56208aca3f677ad1150e454",
+      "userId": "usr-cccbaea2eab5efae",
+      "createdAt": "2026-12-31T12:49:24.788Z",
+      "expiresAt": "2027-01-07T12:49:24.788Z",
+      "lastSeenAt": "2026-12-31T13:29:11.433Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "ip": "2409:40e4:10b0:4553:c02b:1613:6f1a:455e"
+    }
+  ],
+  "tokens": [],
+  "classes": [
+    {
+      "id": "class-9",
+      "name": "Class 9",
+      "slug": "class-9",
+      "description": "Complete exam preparation series: Sample Papers, MPQ, Examination Hacks, and Exam Cheat Sheets.",
+      "enabled": true,
+      "sortOrder": 1,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    },
+    {
+      "id": "class-10",
+      "name": "Class 10",
+      "slug": "class-10",
+      "description": "Board preparation series — upcoming editions managed directly from Admin.",
+      "enabled": true,
+      "sortOrder": 2,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    },
+    {
+      "id": "class-11",
+      "name": "Class 11",
+      "slug": "class-11",
+      "description": "Senior secondary foundations — ready for new uploads in Admin.",
+      "enabled": true,
+      "sortOrder": 3,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    },
+    {
+      "id": "class-12",
+      "name": "Class 12",
+      "slug": "class-12",
+      "description": "Board mastery editions — ready for new uploads in Admin.",
+      "enabled": true,
+      "sortOrder": 4,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    }
+  ],
+  "subjects": [
+    {
+      "id": "subj-all-9",
+      "name": "All Subjects",
+      "slug": "all-subjects",
+      "classId": "class-9",
+      "enabled": true,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    },
+    {
+      "id": "subj-math-9",
+      "name": "Mathematics",
+      "slug": "mathematics",
+      "classId": "class-9",
+      "enabled": true,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    },
+    {
+      "id": "subj-sci-9",
+      "name": "Science",
+      "slug": "science",
+      "classId": "class-9",
+      "enabled": true,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    },
+    {
+      "id": "subj-eng-9",
+      "name": "English",
+      "slug": "english",
+      "classId": "class-9",
+      "enabled": true,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    },
+    {
+      "id": "subj-sst-9",
+      "name": "Social Science",
+      "slug": "social-science",
+      "classId": "class-9",
+      "enabled": true,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:20:43.226Z"
+    }
+  ],
+  "products": [
+    {
+      "id": "prd-aa66c074e4648546",
+      "title": "Class 9 Maths Most Probable Questions 2026-27 | 115 Solved Questions + Visual Notes (CBSE, Ganita Manjari)",
+      "slug": "class-9-maths-most-probable-questions-2026-27-115-solved-questions-visual-notes-",
+      "subtitle": "115 Solved Questions • Visual Notes • Mindmaps • 1 Sample Paper | Digital PDF, No Refunds",
+      "classId": "class-9",
+      "subjectId": null,
+      "category": "Sample Papers",
+      "description": "IMPORTANT: ADMIN PANEL CLEANUP + BOOK COVER IMAGE BUG FIX\n\nFirst of all, the website is working very well overall. Everything else is fine, and I am satisfied with the current design and functionality.\n\nHowever, there are two important issues that need to be fixed.\n\n1. Clean and Rebuild the Admin Panel\n\nThe Admin Panel has accumulated too many unnecessary files, old entries, duplicate book records, test data and unwanted content.\n\nPlease clean up the Admin Panel and rebuild its book-management section from a fresh, organized state.\n\n- Remove unnecessary test books, duplicate entries and unwanted uploaded files.\n- Remove old or unused cover-image records and broken references.\n- Clean up the book and cover-image management system.\n- Keep the existing website design, customer accounts, authentication, admin roles, permissions, payment settings, UPI settings and other working features unchanged.\n- Do not delete important customer records, verified orders, payment records, admin accounts or essential application data.\n- Make sure the cleaned-up Admin Panel is properly connected to the existing database and storage.\n\n2. CRITICAL BUG: BOOK COVER IMAGE NOT DISPLAYING\n\nThis is the most important issue.\n\nCurrently, when I upload a book PDF and its cover image through the Admin Panel, the book PDF uploads successfully, but the cover image does not display on the website.\n\nInstead, the website displays a black/default book cover image.\n\nPlease investigate and fix the actual root cause of this bug.\n\nCheck the complete cover-image upload and display pipeline:\n\n- Cover image file selection and upload.\n- Image storage and upload response.\n- Correct image URL or storage path being saved in the database.\n- Database field mapping between the uploaded cover and the correct book.\n- Image URL permissions and public/private access configuration.\n- Frontend image rendering and loading.\n- Correct image association on class pages, product cards, product detail pages and other places where book covers appear.\n\nImportant: Do not simply replace the black cover with another placeholder. The actual image uploaded by the Admin must be displayed.\n\nAfter uploading a cover image, it should automatically appear on the correct book throughout the website.\n\nAlso add proper image-loading and error handling so that a broken image URL does not silently display the black default cover.\n\n3. Test Everything Before Finishing\n\nAfter fixing the issue:\n\n1. Upload a new test book PDF.\n2. Upload a separate cover image for that book.\n3. Save and publish the book.\n4. Open the customer website and verify that the exact uploaded cover is visible.\n5. Check the class page, product card and product detail page.\n6. Refresh the website and verify that the cover still displays correctly.\n7. Test another book to ensure that each book displays its own correct cover.\n\nFINAL INSTRUCTION\n\nPlease fix this properly, not temporarily.\n\nDo not redesign or rebuild the entire website. Preserve everything that is already working.\n\nThe only major tasks are to clean the unnecessary Admin Panel book data and files safely, fix the cover-image upload/display bug, and verify that the uploaded book covers appear correctly everywhere.\n\nEverything else is already working well. Please focus on these issues and deliver a clean, reliable result.",
+      "highlights": [],
+      "pageCount": null,
+      "language": "English",
+      "priceInr": 49,
+      "salePriceInr": null,
+      "status": "PUBLISHED",
+      "coverImageUrl": "/media/cover-1798723751441-zwFhOnJp.jpg",
+      "privatePdfKey": "ebook-1798723749692-joBYdcKlqQ.pdf",
+      "pdfOriginalName": "Class 9 Maths Most Probable Questions (1).pdf",
+      "pdfSizeBytes": 2914377,
+      "isDemoSeed": false,
+      "createdAt": "2026-12-31T13:29:07.095Z",
+      "updatedAt": "2026-12-31T13:29:11.444Z"
+    },
+    {
+      "id": "kb-c9-sample-paper-book",
+      "title": "Sample Paper Book",
+      "slug": "sample-paper-book",
+      "subtitle": "10 Full-Length Sample Papers in One eBook",
+      "classId": "class-9",
+      "subjectId": "subj-all-9",
+      "category": "Sample Papers",
+      "description": "A single consolidated eBook containing 10 full-length Class 9 sample question papers designed strictly on exam blueprint patterns — not 10 separate purchases. Structured for timed mock practice with clear marking guidelines.",
+      "highlights": [
+        "One complete eBook containing 10 full-length sample papers",
+        "Aligned with Class 9 annual exam pattern and weightage",
+        "Balanced mix of objective, short-answer, and long-answer sets",
+        "Formatted cleanly for mobile, tablet, and desktop reading"
+      ],
+      "pageCount": 148,
+      "language": "English",
+      "priceInr": 69,
+      "salePriceInr": null,
+      "status": "ARCHIVED",
+      "coverImageUrl": "/src/assets/images/cover_sample_papers_1798718968344.jpg",
+      "privatePdfKey": "seed_class9_sample_paper_book.pdf",
+      "pdfOriginalName": "Sample_Paper_Book_Sample_Preview.pdf",
+      "pdfSizeBytes": 2693,
+      "isDemoSeed": true,
+      "createdAt": "2026-12-31T12:20:43.226Z",
+      "updatedAt": "2026-12-31T12:47:09.120Z"
+    }
+  ],
+  "coupons": [],
+  "couponRedemptions": [],
+  "orders": [
+    {
+      "id": "ord-42d8abb6d0ecf493",
+      "orderRef": "KB-2026-1002",
+      "userId": "usr-74e592798eceee18",
+      "userEmail": "karnbrothers1234567890@gmail.com",
+      "productId": "kb-c9-sample-paper-book",
+      "productTitle": "Sample Paper Book",
+      "classId": "class-9",
+      "subtotalInr": 69,
+      "discountInr": 0,
+      "finalAmountInr": 69,
+      "couponId": null,
+      "couponCode": null,
+      "status": "PAID",
+      "paymentProvider": "MANUAL_UPI",
+      "latestUtr": "959999999667G0876",
+      "latestSubmissionId": "pay-7c4f93f8eb53bc11",
+      "adminNote": "Verified externally against UPI/bank settlement.",
+      "supportStatus": "OPEN",
+      "supportNote": null,
+      "createdAt": "2026-12-31T12:40:17.001Z",
+      "updatedAt": "2026-12-31T12:41:15.619Z",
+      "paidAt": "2026-12-31T12:41:15.619Z"
+    },
+    {
+      "id": "ord-87c1563b9c0ddcb9",
+      "orderRef": "KB-2026-1001",
+      "userId": "usr-74e592798eceee18",
+      "userEmail": "karnbrothers1234567890@gmail.com",
+      "productId": "kb-c9-sample-paper-book",
+      "productTitle": "Sample Paper Book",
+      "classId": "class-9",
+      "subtotalInr": 69,
+      "discountInr": 0,
+      "finalAmountInr": 69,
+      "couponId": null,
+      "couponCode": null,
+      "status": "AWAITING_PAYMENT",
+      "paymentProvider": "MANUAL_UPI",
+      "latestUtr": null,
+      "latestSubmissionId": null,
+      "adminNote": null,
+      "supportStatus": "OPEN",
+      "supportNote": null,
+      "createdAt": "2026-12-31T12:25:28.127Z",
+      "updatedAt": "2026-12-31T12:25:28.127Z",
+      "paidAt": null
+    }
+  ],
+  "paymentSubmissions": [
+    {
+      "id": "pay-7c4f93f8eb53bc11",
+      "orderId": "ord-42d8abb6d0ecf493",
+      "orderRef": "KB-2026-1002",
+      "userId": "usr-74e592798eceee18",
+      "userEmail": "karnbrothers1234567890@gmail.com",
+      "productId": "kb-c9-sample-paper-book",
+      "productTitle": "Sample Paper Book",
+      "amountInr": 69,
+      "utr": "959999999667G0876",
+      "payerNote": "985tgjkc ht",
+      "proofImageUrl": "proof-1798720850885-A0MT2eCb.png",
+      "proofOriginalName": "1000002403.png",
+      "status": "APPROVED",
+      "decisionNote": null,
+      "reviewedByUserId": "usr-cccbaea2eab5efae",
+      "reviewedByEmail": "karnadevendra24@gmail.com",
+      "reviewedAt": "2026-12-31T12:41:15.619Z",
+      "createdAt": "2026-12-31T12:40:50.888Z"
+    }
+  ],
+  "entitlements": [
+    {
+      "id": "ent-309b7e28f2a5a27b",
+      "userId": "usr-74e592798eceee18",
+      "productId": "kb-c9-sample-paper-book",
+      "orderId": "ord-42d8abb6d0ecf493",
+      "orderRef": "KB-2026-1002",
+      "active": true,
+      "source": "PURCHASE",
+      "grantedByUserId": "usr-cccbaea2eab5efae",
+      "revokedReason": null,
+      "grantedAt": "2026-12-31T12:41:15.619Z",
+      "updatedAt": "2026-12-31T12:41:15.619Z"
+    }
+  ],
+  "downloadLogs": [
+    {
+      "id": "dl-2772a420ff799b32",
+      "userId": "usr-74e592798eceee18",
+      "productId": "kb-c9-sample-paper-book",
+      "entitlementId": "ent-309b7e28f2a5a27b",
+      "ip": "2409:40e4:10b0:4553:c02b:1613:6f1a:455e",
+      "createdAt": "2026-12-31T12:41:37.964Z"
+    },
+    {
+      "id": "dl-e7a7228a12d07692",
+      "userId": "usr-74e592798eceee18",
+      "productId": "kb-c9-sample-paper-book",
+      "entitlementId": "ent-309b7e28f2a5a27b",
+      "ip": "2409:40e4:10b0:4553:c02b:1613:6f1a:455e",
+      "createdAt": "2026-12-31T12:41:37.144Z"
+    }
+  ],
+  "settings": {
+    "storeName": "KARN BROTHERS",
+    "publisherName": "KARN BROTHERS PRIVATE LIMITED",
+    "tagline": "Precision-edited academic editions for board and annual exam excellence.",
+    "supportEmail": "support@karnbrothers.in",
+    "supportPhone": "",
+    "supportHours": "Monday to Saturday, 10:00 AM – 6:00 PM IST",
+    "announcementBanner": "New Class 9 academic editions are now live with instant digital library access after payment verification.",
+    "requireEmailVerification": false,
+    "allowCouponStacking": false,
+    "upiId": "9934228465-2@ybl",
+    "payeeName": "Mina Devi",
+    "upiQrImageUrl": "/media/upi-qr-phonepe.jpg",
+    "upiNotePrefix": "KBORDER",
+    "upiDeepLinkEnabled": true,
+    "termsContent": "Placeholder Terms of Service — Edit this content in Admin > Website Settings.\n\n1. Digital Editions: All eBooks sold on KARN BROTHERS are licensed for personal, non-commercial study use by the purchasing student account.\n2. Account Integrity: Customers are responsible for maintaining the confidentiality of their login credentials.\n3. Manual UPI Verification: Orders are fulfilled only after an authorized administrator verifies the payment against the bank or UPI settlement record.",
+    "privacyContent": "Placeholder Privacy Policy — Edit this content in Admin > Website Settings.\n\n1. Data Minimization: We collect your email address, optional display name, order history, and manually submitted payment references solely to fulfill eBook orders and provide support.\n2. Security: Passwords are hashed using salted scrypt cryptography. We never ask for your email account password, card number, UPI PIN, or OTP.\n3. Access Control: Customers can only view their own orders and download their own approved eBooks.",
+    "refundContent": "Placeholder Refund Policy — Edit this content in Admin > Website Settings.\n\n1. Digital Goods: Because eBooks are digital publications delivered after verification, approved purchases are generally non-refundable once accessed.\n2. Duplicate or Failed Transfers: If a payment was debited twice or rejected during verification, contact support with your Order Reference and UTR for manual review.\n3. Verification Window: Manual UPI reviews are typically completed during published support hours.",
+    "updatedAt": "2026-12-31T13:23:25.673Z"
+  },
+  "auditLogs": [
+    {
+      "id": "aud-07f89e7ed55676ce",
+      "createdAt": "2026-12-31T13:29:11.444Z",
+      "action": "PRODUCT_COVER_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-aa66c074e4648546",
+      "summary": "Uploaded cover image for \"Class 9 Maths Most Probable Questions 2026-27 | 115 Solved Questions + Visual Notes (CBSE, Ganita Manjari)\" (cover-1798723751441-zwFhOnJp.jpg)."
+    },
+    {
+      "id": "aud-ff2274ef1c1eaf31",
+      "createdAt": "2026-12-31T13:29:09.697Z",
+      "action": "PRODUCT_PDF_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-aa66c074e4648546",
+      "summary": "Uploaded private PDF for \"Class 9 Maths Most Probable Questions 2026-27 | 115 Solved Questions + Visual Notes (CBSE, Ganita Manjari)\" (Class 9 Maths Most Probable Questions (1).pdf)."
+    },
+    {
+      "id": "aud-34a3f27602cf4d4a",
+      "createdAt": "2026-12-31T13:29:07.096Z",
+      "action": "PRODUCT_CREATED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-aa66c074e4648546",
+      "summary": "Created eBook \"Class 9 Maths Most Probable Questions 2026-27 | 115 Solved Questions + Visual Notes (CBSE, Ganita Manjari)\" (INR 49, status: PUBLISHED)."
+    },
+    {
+      "id": "aud-e89ad1f729de292b",
+      "createdAt": "2026-12-31T13:25:42.177Z",
+      "action": "PRODUCT_DELETED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-c55d98b17b33bec7",
+      "summary": "Deleted unpurchased eBook \"Building Blocks in Economics: The Problem of Choices Notes\"."
+    },
+    {
+      "id": "aud-610ce31f0153b89a",
+      "createdAt": "2026-12-31T13:25:42.157Z",
+      "action": "PRODUCT_DELETED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-4a4ac7f74b28605c",
+      "summary": "Deleted unpurchased eBook \"Democracy Class 9th Best Notes with Mind Maps & Expected Questions\"."
+    },
+    {
+      "id": "aud-87af0e08554e3b95",
+      "createdAt": "2026-12-31T13:24:55.121Z",
+      "action": "PRODUCT_COVER_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-c55d98b17b33bec7",
+      "summary": "Uploaded cover image for \"Building Blocks in Economics: The Problem of Choices Notes\" (cover-1798723495121-AtoITLQh.png)."
+    },
+    {
+      "id": "aud-a400390b43b30a99",
+      "createdAt": "2026-12-31T13:24:54.929Z",
+      "action": "PRODUCT_CREATED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-c55d98b17b33bec7",
+      "summary": "Created eBook \"Building Blocks in Economics: The Problem of Choices Notes\" (INR 99, status: PUBLISHED)."
+    },
+    {
+      "id": "aud-ab190b315c4d2609",
+      "createdAt": "2026-12-31T13:24:54.906Z",
+      "action": "PRODUCT_COVER_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-4a4ac7f74b28605c",
+      "summary": "Uploaded cover image for \"Democracy Class 9th Best Notes with Mind Maps & Expected Questions\" (cover-1798723494905-uLKrPuQ.png)."
+    },
+    {
+      "id": "aud-d12a052bb61c7918",
+      "createdAt": "2026-12-31T13:24:54.718Z",
+      "action": "PRODUCT_CREATED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-4a4ac7f74b28605c",
+      "summary": "Created eBook \"Democracy Class 9th Best Notes with Mind Maps & Expected Questions\" (INR 99, status: PUBLISHED)."
+    },
+    {
+      "id": "aud-myblh2ei-upi",
+      "action": "UPI_SETTINGS_UPDATED",
+      "actorUserId": "system",
+      "actorEmail": "system@karnbrothers.in",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "SETTINGS",
+      "targetId": "upi",
+      "summary": "Configured live PhonePe UPI QR code (Mina Devi · 9934228465-2@ybl).",
+      "createdAt": "2026-12-31T13:23:25.673Z"
+    },
+    {
+      "id": "aud-888fcf527d5a21b1",
+      "createdAt": "2026-12-31T13:09:46.130Z",
+      "action": "STORAGE_CLEANUP_COMPLETED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "STORAGE",
+      "targetId": "cleanup",
+      "summary": "Removed 0 unused cover/media file(s) and 0 unused PDF file(s)."
+    },
+    {
+      "id": "aud-46e628c46c2326dd",
+      "createdAt": "2026-12-31T13:09:46.106Z",
+      "action": "PRODUCT_DELETED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-451b7a0cc2fda5e1",
+      "summary": "Deleted unpurchased eBook \"Verify Sapphire Maths\"."
+    },
+    {
+      "id": "aud-300e6182186eb978",
+      "createdAt": "2026-12-31T13:09:46.082Z",
+      "action": "PRODUCT_DELETED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-c2d3699e0ae653c9",
+      "summary": "Deleted unpurchased eBook \"Verify Crimson Physics\"."
+    },
+    {
+      "id": "aud-a4b694ab1c22fc62",
+      "createdAt": "2026-12-31T13:06:02.669Z",
+      "action": "PRODUCT_COVER_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-451b7a0cc2fda5e1",
+      "summary": "Uploaded cover image for \"Verify Sapphire Maths\" (cover-1798722362669-jFceR60.png)."
+    },
+    {
+      "id": "aud-f934893e8bad7260",
+      "createdAt": "2026-12-31T13:06:02.642Z",
+      "action": "PRODUCT_PDF_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-451b7a0cc2fda5e1",
+      "summary": "Uploaded private PDF for \"Verify Sapphire Maths\" (test_book_2.pdf)."
+    },
+    {
+      "id": "aud-053e4d6a4e03ccb2",
+      "createdAt": "2026-12-31T13:06:02.429Z",
+      "action": "PRODUCT_CREATED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-451b7a0cc2fda5e1",
+      "summary": "Created eBook \"Verify Sapphire Maths\" (INR 129, status: PUBLISHED)."
+    },
+    {
+      "id": "aud-8391acea137ab868",
+      "createdAt": "2026-12-31T13:06:02.224Z",
+      "action": "PRODUCT_COVER_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-c2d3699e0ae653c9",
+      "summary": "Uploaded cover image for \"Verify Crimson Physics\" (cover-1798722362223-ToUBN1Tn.png)."
+    },
+    {
+      "id": "aud-8b1d3eda57881f0a",
+      "createdAt": "2026-12-31T13:06:02.191Z",
+      "action": "PRODUCT_PDF_UPLOADED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-c2d3699e0ae653c9",
+      "summary": "Uploaded private PDF for \"Verify Crimson Physics\" (test_book_1.pdf)."
+    },
+    {
+      "id": "aud-65d6cd1f3e689e28",
+      "createdAt": "2026-12-31T13:06:01.965Z",
+      "action": "PRODUCT_CREATED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "prd-c2d3699e0ae653c9",
+      "summary": "Created eBook \"Verify Crimson Physics\" (INR 99, status: PUBLISHED)."
+    },
+    {
+      "id": "aud-mybkssun-cleanup",
+      "actorUserId": "system",
+      "actorEmail": "system@karnbrothers.in",
+      "actorRole": "MASTER_ADMIN",
+      "action": "STORAGE_CLEANUP_COMPLETED",
+      "targetType": "MAINTENANCE",
+      "targetId": "book-management-cleanup",
+      "summary": "Removed 3 unused archived demo books, 6 unreferenced PDF files, and 1 unreferenced media files.",
+      "metadata": {
+        "removedProducts": [
+          "kb-c9-mpq",
+          "kb-c9-exam-hacks",
+          "kb-c9-cheat-sheets"
+        ],
+        "removedPdfs": [
+          "ebook-1798721736879-bgBc0SlPcWU.pdf",
+          "ebook-1798721763255-CS4X5Gq41VY.pdf",
+          "ebook-1798721841490-lQndJA926r0.pdf",
+          "seed_class9_cheat_sheets.pdf",
+          "seed_class9_exam_hacks.pdf",
+          "seed_class9_mpq.pdf"
+        ],
+        "removedMedia": [
+          "cover-1798721842771-6l1ihnhs.jpg"
+        ],
+        "keptProducts": [
+          "kb-c9-sample-paper-book"
+        ]
+      },
+      "createdAt": "2026-12-31T13:04:33.551Z"
+    },
+    {
+      "id": "aud-0fd6cbd0988091c5",
+      "createdAt": "2026-12-31T12:49:24.789Z",
+      "action": "ADMIN_LOGIN",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "AUTH",
+      "targetId": "usr-cccbaea2eab5efae",
+      "summary": "User signed in successfully."
+    },
+    {
+      "id": "aud-e4454cd8ef3c32d0",
+      "createdAt": "2026-12-31T12:47:37.899Z",
+      "action": "PRODUCT_ARCHIVED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "kb-c9-cheat-sheets",
+      "summary": "Archived eBook \"Exam Cheat Sheets\". Existing entitlements remain intact."
+    },
+    {
+      "id": "aud-e71041bc3c542739",
+      "createdAt": "2026-12-31T12:47:32.681Z",
+      "action": "PRODUCT_ARCHIVED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "kb-c9-exam-hacks",
+      "summary": "Archived eBook \"Examination Hacks\". Existing entitlements remain intact."
+    },
+    {
+      "id": "aud-e60ae67b871cd070",
+      "createdAt": "2026-12-31T12:47:26.241Z",
+      "action": "PRODUCT_ARCHIVED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "kb-c9-mpq",
+      "summary": "Archived eBook \"Most Probable Questions (MPQ)\". Existing entitlements remain intact."
+    },
+    {
+      "id": "aud-5154e46f098a2b65",
+      "createdAt": "2026-12-31T12:47:09.120Z",
+      "action": "PRODUCT_ARCHIVED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "PRODUCT",
+      "targetId": "kb-c9-sample-paper-book",
+      "summary": "Archived eBook \"Sample Paper Book\". Existing entitlements remain intact."
+    },
+    {
+      "id": "aud-21eef52d95d57d24",
+      "createdAt": "2026-12-31T12:41:15.619Z",
+      "action": "PAYMENT_APPROVED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "ORDER",
+      "targetId": "ord-42d8abb6d0ecf493",
+      "summary": "Approved UTR 959999999667G0876 for KB-2026-1002 (INR 69). Entitlement granted."
+    },
+    {
+      "id": "aud-0e5025c5a77149e1",
+      "createdAt": "2026-12-31T12:40:50.888Z",
+      "action": "PAYMENT_UTR_SUBMITTED",
+      "actorUserId": "usr-74e592798eceee18",
+      "actorEmail": "karnbrothers1234567890@gmail.com",
+      "actorRole": "CUSTOMER",
+      "targetType": "PAYMENT",
+      "targetId": "pay-7c4f93f8eb53bc11",
+      "summary": "UTR 959999999667G0876 submitted for KB-2026-1002. Status set to PENDING_VERIFICATION."
+    },
+    {
+      "id": "aud-0b9c1ddc0e48257a",
+      "createdAt": "2026-12-31T12:40:17.001Z",
+      "action": "ORDER_CREATED",
+      "actorUserId": "usr-74e592798eceee18",
+      "actorEmail": "karnbrothers1234567890@gmail.com",
+      "actorRole": "CUSTOMER",
+      "targetType": "ORDER",
+      "targetId": "ord-42d8abb6d0ecf493",
+      "summary": "Order KB-2026-1002 created for Sample Paper Book (final INR 69)."
+    },
+    {
+      "id": "aud-8ec4b7f4dfe38e08",
+      "createdAt": "2026-12-31T12:39:54.900Z",
+      "action": "MASTER_ADMIN_CLAIMED",
+      "actorUserId": "usr-cccbaea2eab5efae",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "ADMIN",
+      "targetId": "usr-cccbaea2eab5efae",
+      "summary": "First Master Admin account claimed via one-time setup flow."
+    },
+    {
+      "id": "aud-d476e52e1b03892a",
+      "createdAt": "2026-12-31T12:25:28.127Z",
+      "action": "ORDER_CREATED",
+      "actorUserId": "usr-74e592798eceee18",
+      "actorEmail": "karnbrothers1234567890@gmail.com",
+      "actorRole": "CUSTOMER",
+      "targetType": "ORDER",
+      "targetId": "ord-87c1563b9c0ddcb9",
+      "summary": "Order KB-2026-1001 created for Sample Paper Book (final INR 69)."
+    },
+    {
+      "id": "aud-c6a8ca165b5b0c80",
+      "createdAt": "2026-12-31T12:24:49.880Z",
+      "action": "CUSTOMER_SIGNUP",
+      "actorUserId": "usr-74e592798eceee18",
+      "actorEmail": "karnbrothers1234567890@gmail.com",
+      "actorRole": "CUSTOMER",
+      "targetType": "USER",
+      "targetId": "usr-74e592798eceee18",
+      "summary": "New customer account registered."
+    },
+    {
+      "id": "aud-897f199a77aaf6eb",
+      "createdAt": "2026-12-31T12:24:09.107Z",
+      "action": "LOGIN_FAILED",
+      "actorUserId": null,
+      "actorEmail": "karnbrothers1234567890@gmail.com",
+      "actorRole": "UNKNOWN",
+      "targetType": "AUTH",
+      "targetId": null,
+      "summary": "Failed sign-in attempt."
+    },
+    {
+      "id": "aud-9599ea63a5e9177b",
+      "createdAt": "2026-12-31T12:22:54.153Z",
+      "action": "LOGIN_FAILED",
+      "actorUserId": null,
+      "actorEmail": "karndevendra24@gmail.com",
+      "actorRole": "UNKNOWN",
+      "targetType": "AUTH",
+      "targetId": null,
+      "summary": "Failed sign-in attempt."
+    },
+    {
+      "id": "aud-5f45d6c6454f81a7",
+      "createdAt": "2026-12-31T12:22:52.705Z",
+      "action": "LOGIN_FAILED",
+      "actorUserId": null,
+      "actorEmail": "karndevendra24@gmail.com",
+      "actorRole": "UNKNOWN",
+      "targetType": "AUTH",
+      "targetId": null,
+      "summary": "Failed sign-in attempt."
+    },
+    {
+      "id": "aud-fa217ad15c1e1f81",
+      "createdAt": "2026-12-31T12:22:43.048Z",
+      "action": "LOGIN_FAILED",
+      "actorUserId": null,
+      "actorEmail": "karndevendra24@gmail.com",
+      "actorRole": "UNKNOWN",
+      "targetType": "AUTH",
+      "targetId": null,
+      "summary": "Failed sign-in attempt."
+    },
+    {
+      "id": "aud-830be7789a1f7d00",
+      "createdAt": "2026-12-31T12:22:41.316Z",
+      "action": "LOGIN_FAILED",
+      "actorUserId": null,
+      "actorEmail": "karndevendra24@gmail.com",
+      "actorRole": "UNKNOWN",
+      "targetType": "AUTH",
+      "targetId": null,
+      "summary": "Failed sign-in attempt."
+    },
+    {
+      "id": "aud-287b17f97aa220ec",
+      "createdAt": "2026-12-31T12:22:34.373Z",
+      "action": "LOGIN_FAILED",
+      "actorUserId": null,
+      "actorEmail": "karndevendra24@gmail.com",
+      "actorRole": "UNKNOWN",
+      "targetType": "AUTH",
+      "targetId": null,
+      "summary": "Failed sign-in attempt."
+    },
+    {
+      "id": "aud-6992b597dba89620",
+      "action": "SYSTEM_SEED_INITIALIZED",
+      "actorUserId": null,
+      "actorEmail": "system",
+      "actorRole": "SYSTEM",
+      "targetType": "STORE",
+      "targetId": "initial-seed",
+      "summary": "Initialized default Classes 9–12 and 4 Class 9 sample catalog eBooks (labelled as replaceable seed items).",
+      "createdAt": "2026-12-31T12:20:43.226Z"
+    }
+  ],
+  "meta": {
+    "version": 1,
+    "seededAt": "2026-12-31T12:20:43.226Z",
+    "orderSequence": 1002
+  }
+}

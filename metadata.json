@@ -1,0 +1,8 @@
+{
+  "name": "KARN BROTHERS",
+  "description": "Premium academic eBook store and exam preparation platform by KARN BROTHERS PRIVATE LIMITED.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

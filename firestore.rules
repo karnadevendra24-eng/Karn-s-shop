@@ -1,0 +1,245 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ritikkarna5534@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'emailVerified', 'status', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        (!('emailVerified' in data) || data.emailVerified is bool) &&
+        data.status in ['ACTIVE', 'SUSPENDED'] &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAdminProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'active']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'active', 'permissions', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.role in ['MASTER_ADMIN', 'ORDER_ADMIN', 'PRODUCT_ADMIN', 'SUPPORT_ADMIN', 'CUSTOM_ADMIN'] &&
+        data.active is bool &&
+        (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 30 && (data.permissions.size() == 0 || data.permissions[0] is string))) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidStoreClass(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'enabled']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'enabled', 'sortOrder']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
+        data.enabled is bool &&
+        (!('sortOrder' in data) || data.sortOrder is number);
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'title', 'classId', 'priceInr', 'status']) &&
+        data.keys().hasOnly(['id', 'title', 'classId', 'subjectId', 'category', 'description', 'priceInr', 'status', 'hasPdfFile', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isValidId(data.classId) &&
+        (!('subjectId' in data) || isValidId(data.subjectId)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
+        data.priceInr is number && data.priceInr >= 0 &&
+        data.status in ['DRAFT', 'PUBLISHED', 'ARCHIVED'] &&
+        (!('hasPdfFile' in data) || data.hasPdfFile is bool) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidCoupon(data) {
+      return data.keys().hasAll(['id', 'code', 'discountType', 'discountValue', 'active']) &&
+        data.keys().hasOnly(['id', 'code', 'discountType', 'discountValue', 'active']) &&
+        isValidId(data.id) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+        data.discountType in ['PERCENT', 'FIXED'] &&
+        data.discountValue is number && data.discountValue > 0 &&
+        data.active is bool;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['id', 'userId', 'productId', 'finalAmountInr', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'productId', 'subtotalInr', 'discountInr', 'finalAmountInr', 'status', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.productId) &&
+        (!('subtotalInr' in data) || (data.subtotalInr is number && data.subtotalInr >= 0)) &&
+        (!('discountInr' in data) || (data.discountInr is number && data.discountInr >= 0)) &&
+        data.finalAmountInr is number && data.finalAmountInr >= 0 &&
+        data.status in ['AWAITING_PAYMENT', 'PENDING_VERIFICATION', 'PAID', 'REJECTED', 'CANCELLED', 'REFUND_PENDING', 'REFUNDED'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPaymentSubmission(data) {
+      return data.keys().hasAll(['id', 'orderId', 'userId', 'utr', 'status']) &&
+        data.keys().hasOnly(['id', 'orderId', 'userId', 'utr', 'status']) &&
+        isValidId(data.id) &&
+        isValidId(data.orderId) &&
+        isValidId(data.userId) &&
+        data.utr is string && data.utr.size() >= 6 && data.utr.size() <= 64 &&
+        data.status in ['PENDING_VERIFICATION', 'APPROVED', 'REJECTED'];
+    }
+
+    function isValidEntitlement(data) {
+      return data.keys().hasAll(['id', 'userId', 'productId', 'orderId', 'active', 'grantedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'productId', 'orderId', 'active', 'grantedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.productId) &&
+        isValidId(data.orderId) &&
+        data.active is bool &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['storeName']) &&
+        data.keys().hasOnly(['storeName', 'supportEmail', 'upiId', 'payeeName']) &&
+        data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120 &&
+        (!('supportEmail' in data) || (data.supportEmail is string && data.supportEmail.size() <= 254)) &&
+        (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 120)) &&
+        (!('payeeName' in data) || (data.payeeName is string && data.payeeName.size() <= 120));
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'action', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'action', 'actorEmail', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+        (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 254)) &&
+        data.createdAt is timestamp;
+    }
+
+    match /test/connection {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow create: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid && incoming().status == 'ACTIVE' && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          isVerified() &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().status == existing().status &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminId) && isAdmin() && isValidAdminProfile(incoming());
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow get: if isValidId(classId) && isSignedIn() && (existing().enabled == true || isAdmin());
+      allow list: if isSignedIn() && (existing().enabled == true || isAdmin());
+      allow create, update: if isValidId(classId) && isAdmin() && isValidStoreClass(incoming());
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isSignedIn() && (existing().status == 'PUBLISHED' || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'PUBLISHED' || isAdmin());
+      allow create, update: if isValidId(productId) && isAdmin() && isValidProduct(incoming());
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /coupons/{couponId} {
+      allow get: if isValidId(couponId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(couponId) && isAdmin() && isValidCoupon(incoming());
+      allow delete: if isValidId(couponId) && isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(orderId) && isAdmin() && isValidOrder(incoming()) &&
+        incoming().userId == existing().userId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /paymentSubmissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(submissionId) && isVerified() && isValidPaymentSubmission(incoming()) &&
+        incoming().userId == request.auth.uid && incoming().status == 'PENDING_VERIFICATION' &&
+        exists(/databases/$(database)/documents/orders/$(incoming().orderId)) &&
+        get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid;
+      allow update: if isValidId(submissionId) && isAdmin() && isValidPaymentSubmission(incoming()) &&
+        incoming().userId == existing().userId && incoming().orderId == existing().orderId;
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    match /entitlements/{entitlementId} {
+      allow get: if isValidId(entitlementId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create, update: if isValidId(entitlementId) && isAdmin() && isValidEntitlement(incoming());
+      allow delete: if isValidId(entitlementId) && isAdmin();
+    }
+
+    match /storeSettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidStoreSettings(incoming());
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

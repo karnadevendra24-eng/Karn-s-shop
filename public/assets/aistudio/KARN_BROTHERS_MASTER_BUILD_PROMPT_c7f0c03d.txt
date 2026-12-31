@@ -1,0 +1,254 @@
+# MASTER BUILD PROMPT — KARN BROTHERS EBOOK STORE
+
+You are a senior full-stack engineer, security engineer, database designer, product designer, and QA engineer. Build a complete, responsive, production-oriented eBook e-commerce web application for **KARN BROTHERS**. Do not stop at a static mockup or a landing-page-only prototype. Implement the actual flows with a real backend and database where the environment supports them. If a required integration cannot be completed inside this environment, build a clearly isolated integration adapter, explain exactly what credentials/configuration are still needed, and never pretend that an unconnected feature works.
+
+## 0. Brand and product context
+- Brand: **KARN BROTHERS**
+- Publisher/company display name: **KARN BROTHERS PRIVATE LIMITED**
+- Visual direction: premium, modern, clean black-and-gold. Use restrained gold accents, strong contrast, excellent spacing, responsive mobile-first layout. Avoid gaudy gradients, excessive glow, clutter, and childish visuals.
+- Currency: INR (₹); locale: en-IN.
+- Initial supported classes: Class 9, Class 10, Class 11, Class 12.
+- Initial Class 9 products and prices:
+  1. Sample Paper Book — ₹69. It is ONE eBook containing 10 sample papers, not 10 separate books.
+  2. Most Probable Questions (MPQ) — ₹49.
+  3. Examination Hacks — ₹29.
+  4. Exam Cheat Sheets — ₹39.
+- Subjects/categories and products must be editable through Admin. Do not hard-code the store so that adding products requires code edits or redeployment.
+- More classes/products will be added later through Admin.
+
+## 1. Core requirement: real full-stack architecture
+Build:
+- Frontend: responsive customer store and admin dashboard.
+- Backend: trusted server-side API / server functions for all privileged operations.
+- Database: persistent database for users, roles, products, coupons, orders, payment submissions, settings, and audit logs.
+- File storage: private storage for eBook PDFs and appropriate storage for cover images.
+- Authentication: secure customer and admin authentication with role-based authorization.
+- Protected downloads: no public direct PDF URLs. Issue short-lived authorized download links or stream files after checking ownership and approved order.
+- Environment variables / secret manager for credentials. Never commit secrets.
+
+Prefer Firebase Authentication + Firestore + Cloud Storage + Cloud Functions (or the supported equivalent in this project environment). If choosing a different supported backend, explain why and implement equivalent security. Do not store admin passwords or authorization logic in frontend code.
+
+## 2. Mandatory customer login
+- Customer must sign up or log in before accessing the store, product details, checkout, orders, or My Library. No anonymous browsing of protected store pages.
+- Sign-up fields: email address and password created by the customer. Do not ask for or use their email-account password. The customer chooses a new password for this website.
+- Confirm password on sign-up. Store passwords only through the trusted authentication provider; never store plaintext passwords.
+- Email is the account identifier. Do not require phone number unless explicitly enabled later.
+- Provide login, logout, forgot-password, reset-password, session persistence, and helpful validation messages.
+- Email verification should be supported and enabled by default if the auth provider supports it; make the policy configurable by Master Admin.
+- Keep customers signed in securely until logout or session expiry. Do not store auth tokens in localStorage if a safer provider-managed session is available.
+- Customer cannot access any admin route or admin data.
+- Prevent account enumeration in error messages where possible.
+
+## 3. Admin portal and access control
+- Admin portal route: `/admin`. Do not show an Admin link in customer navigation.
+- Hiding the link is not security. Enforce authentication and authorization server-side on every admin API and route.
+- First owner account must be provisioned securely through a one-time setup process or trusted environment configuration. Do not create a universal default password.
+- Roles:
+  - `MASTER_ADMIN` — owner/super-admin. Full access to all settings, products, files, orders, coupons, users, admins, roles, reports, and audit logs.
+  - `ORDER_ADMIN` — orders and payment verification; UPI settings only if explicitly granted by Master Admin.
+  - `PRODUCT_ADMIN` — create/edit/publish/unpublish products and manage product files.
+  - `SUPPORT_ADMIN` — view permitted customer/order details and manage support status; no payment settings or role escalation.
+  - `CUSTOM_ADMIN` — permission-based access assigned by Master Admin.
+- Master Admin can invite/create multiple admins, assign granular permissions, deactivate/reactivate accounts, revoke sessions, and review admin activity.
+- No admin can grant themselves higher privileges. Only Master Admin can create admins or change roles/permissions.
+- Allow Master Admin to give selected Order Admins broad permissions, including UPI settings, if desired. Keep least-privilege defaults.
+- Include audit logs for login events, admin invitations, permission changes, product changes, coupon changes, UPI setting changes, payment decisions, and manual access grants/revocations.
+- Add rate limits / brute-force protections and secure session handling.
+
+## 4. Admin dashboard modules
+Create a polished dashboard with:
+1. Overview: sales/order counts, pending payment submissions, published products, recent activity.
+2. eBook management: add/edit/delete/archive, publish/unpublish, upload PDF, upload cover image, title, class, subject, category, description, price, optional sale price, status.
+3. Class and subject management: add/edit/disable classes and subjects without code changes.
+4. Coupon management: create, edit, activate/deactivate, expire, view usage.
+5. Order management: order list, customer, product, amount, status, UTR/reference, timestamps.
+6. Payment verification: inspect UTR and submitted proof; approve/reject with reason; never approve solely because a screenshot or UTR was entered.
+7. UPI settings: update UPI ID, payee display name, QR image, and optional UPI deep-link configuration. Restrict access by permission. Validate settings and keep an audit trail.
+8. Customer management: view accounts and order history, suspend/reactivate where authorized, revoke access where justified.
+9. Admin management: invite/create admin, roles, granular permissions, deactivate, revoke sessions.
+10. Website settings: store name, logo, support contact, policies, announcement banner, email verification policy.
+11. Reports: order totals and coupon usage. Make clear that pending payments are not confirmed revenue.
+12. Audit log.
+
+## 5. Product upload and publishing
+- Admin can upload PDF and cover image from the dashboard.
+- Validate MIME type, extension, and file size on the server. Reject executable or unexpected file types.
+- Store PDF in private storage. Cover image can be public or served through a safe image path.
+- Save product metadata in the database.
+- Publish action makes the product appear automatically in the selected class/category after server confirmation; no source-file edits or redeploy required.
+- Editing a price or description updates the store from database data.
+- Unpublishing removes it from customer browsing but must not silently invalidate existing purchases.
+- Deletion should be soft-delete/archive by default to preserve order records.
+
+## 6. Coupon code system
+- Customer checkout includes an “Apply Coupon Code” field.
+- Admin can create coupons with:
+  - unique code (case-insensitive, trim spaces),
+  - discount type: percentage or fixed INR amount,
+  - discount value,
+  - eligible products / all products / selected classes,
+  - optional minimum cart amount,
+  - optional maximum discount cap,
+  - start date and expiry date,
+  - total usage limit,
+  - per-customer usage limit,
+  - active/inactive status.
+- Server validates coupon eligibility and computes discount. Never trust a client-side calculated total.
+- Prevent race conditions and over-redemption with transactional usage updates.
+- Display subtotal, discount, and final total clearly.
+- Do not allow negative totals or invalid stacking unless Master Admin explicitly enables stacking.
+- Record coupon use on the order.
+
+## 7. Manual UPI payment workflow (initial version)
+- This is manual UPI, not automatic bank confirmation.
+- At checkout, create a pending order on the server with a unique order ID and server-calculated amount.
+- Show the current UPI ID, payee name, and QR image configured by authorized Admin. Provide an “Open UPI app” action using a properly encoded UPI URI only when supported; otherwise show QR and copyable UPI ID.
+- Customer pays using their UPI app, returns to the site, and submits UTR / transaction reference and optional payment screenshot.
+- Submission status becomes `PENDING_VERIFICATION`.
+- Screenshot or entered UTR alone is not proof of successful payment.
+- Admin checks the actual bank/UPI transaction record outside the website and then approves or rejects the payment with an audit record and optional reason.
+- On approval, server marks order `PAID`, grants product entitlement, and makes the PDF available in My Library.
+- On rejection, keep order rejected/needs-correction and explain the next step; do not grant download access.
+- Avoid claiming “your money is safe” or “payment is confirmed” until verified. Use accurate copy:
+  “Your payment details have been submitted. Your order is awaiting admin verification. Please do not pay again unless support instructs you. Once verified, your eBook will appear in My Library.”
+- Provide a support contact link from settings.
+- Design the data model so a payment gateway with verified server-side webhooks can be added later. Never implement fake automatic payment detection.
+
+## 8. Customer checkout, orders, and My Library
+- Customer can view product details after login.
+- Checkout summary shows item, price, coupon discount, final amount.
+- Customer can see order status: `AWAITING_PAYMENT`, `PENDING_VERIFICATION`, `PAID`, `REJECTED`, `CANCELLED`, `REFUND_PENDING`, `REFUNDED`.
+- My Library lists only products for which the customer has a valid approved entitlement.
+- Download endpoint checks authenticated user, entitlement, and product/file status on the server every time.
+- Provide download history / reasonable rate limiting and safe error messages.
+- Do not expose raw private storage paths or permanent public PDF URLs.
+
+## 9. Payment status screen copy
+After UTR submission show:
+Title: “Payment Under Verification”
+Body:
+“Your payment details have been submitted successfully. Your order is awaiting admin verification. Please do not make another payment unless our support team asks you to. Once your payment is verified, your eBook will become available in My Library.”
+Status badge: “PENDING APPROVAL”
+Order reference and support contact should be visible.
+Do not say payment is safe/received/confirmed unless server/admin verification establishes it.
+
+## 10. UX and accessibility
+- Mobile-first, works on Android phones and desktop.
+- Clean black/gold premium visual style, restrained gold.
+- Clear loading, empty, success, pending, error, and confirmation states.
+- Accessible labels, keyboard navigation, visible focus, semantic HTML, readable contrast.
+- Avoid huge forms; use clear grouped forms and inline validation.
+- Add confirmation before destructive actions and permission changes.
+- Provide helpful customer-facing error messages in simple English; allow future Hindi/Hinglish localization.
+
+## 11. Security and privacy requirements
+- Enforce authorization on server, not only UI.
+- Validate and sanitize all inputs server-side.
+- Use secure password auth provider, HTTPS, secure cookies/session handling.
+- Protect against IDOR: customers can only access their own orders and entitlements.
+- Protect against privilege escalation and insecure direct object references.
+- Rate-limit login, password reset, coupon attempts, UTR submissions, and downloads.
+- Do not log passwords, tokens, full payment secrets, or unnecessary personal data.
+- Minimize collected data. Do not request card details or UPI PIN. Never ask a customer for UPI PIN/OTP.
+- Use CSRF protections where relevant.
+- Configure database/storage security rules so customers cannot read or write other users’ records or private PDFs.
+- Backups and recovery instructions must be documented.
+- Add Terms, Privacy, Refund, and Contact pages with editable placeholder content; do not invent legal claims.
+
+## 12. Required pages/routes
+Customer:
+- `/login`
+- `/signup`
+- `/forgot-password`
+- `/` (authenticated store landing)
+- `/class/:classId`
+- `/product/:productId`
+- `/checkout/:productId`
+- `/orders`
+- `/orders/:orderId`
+- `/library`
+- `/profile`
+- `/terms`, `/privacy`, `/refund-policy`, `/contact`
+
+Admin:
+- `/admin/login`
+- `/admin`
+- `/admin/products`
+- `/admin/products/new`
+- `/admin/orders`
+- `/admin/payments`
+- `/admin/coupons`
+- `/admin/classes`
+- `/admin/customers`
+- `/admin/admins`
+- `/admin/settings`
+- `/admin/audit-logs`
+
+## 13. Database model
+Implement entities consistent with `schemas/data_model.json`:
+- users
+- adminProfiles / roles / permissions
+- products
+- classes / subjects / categories
+- coupons / couponRedemptions
+- orders
+- paymentSubmissions
+- entitlements
+- storeSettings
+- auditLogs
+
+Use database transactions for order creation, coupon redemption, payment approval, and entitlement creation.
+
+## 14. Development and delivery process
+Build in phases, but do not stop after describing them:
+Phase A: project structure, design system, authentication and routing.
+Phase B: database models, product management, secure file upload/storage.
+Phase C: customer store, checkout, coupon validation.
+Phase D: manual UPI submission, admin payment verification, entitlement and My Library.
+Phase E: multi-admin roles, settings, audit logs, reports.
+Phase F: tests, security review, deployment documentation.
+
+After each phase:
+- run type checks/build/tests available,
+- fix errors,
+- list what is genuinely implemented,
+- list what still requires credentials or external setup.
+Do not use fake data as if it were live. Demo seed data must be labelled clearly and removable.
+
+## 15. Acceptance tests (must pass before claiming complete)
+1. New customer can create account with their own chosen password and email.
+2. Customer can reset password through verified email flow.
+3. Unauthenticated visitor is redirected to login for protected store pages.
+4. Customer cannot access `/admin` or admin APIs.
+5. A non-admin cannot create or promote an admin.
+6. Master Admin can invite another admin and assign limited permissions.
+7. Deactivated admin loses access, including existing sessions.
+8. Product Admin can upload and publish a PDF-backed product without redeploying frontend.
+9. Published product appears in the selected class; unpublishing hides it.
+10. Customer can apply a valid coupon; invalid/expired/ineligible/over-limit coupon is rejected server-side.
+11. Final payable amount is calculated server-side.
+12. Customer can create an order and submit UTR.
+13. UTR submission alone does not unlock the PDF.
+14. Admin can approve after external verification; approval creates entitlement.
+15. Customer sees approved eBook in My Library and can download it through an authorized endpoint.
+16. Another customer cannot access that PDF or order by changing IDs.
+17. Payment status screen uses accurate pending language.
+18. UPI settings can be changed only by authorized Admin.
+19. Critical admin actions are present in audit logs.
+20. Mobile layout is usable at narrow screen widths.
+
+## 16. Final response required from the builder
+When implementation is complete, provide:
+- architecture summary,
+- list of routes,
+- database and storage setup,
+- exact environment variables and where to set them (never reveal secret values),
+- how to provision the first Master Admin securely,
+- how to upload the first eBook,
+- how to create a coupon,
+- how to verify a UPI payment,
+- how to deploy and connect a free hosting URL,
+- what costs/quotas can apply,
+- test results and any incomplete integrations.
+
+Do not claim the website is production-ready until the acceptance tests pass and backend security rules are deployed.
