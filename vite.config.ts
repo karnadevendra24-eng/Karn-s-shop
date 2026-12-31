@@ -4,14 +4,31 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+function normalizeBasePath(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed === '/') {
+    return '/';
+  }
+  const withLeading = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
 export default defineConfig(() => {
+  const isGitHubPagesBuild =
+    process.env.GITHUB_PAGES === 'true' || process.env.GITHUB_ACTIONS === 'true';
+  const basePath = normalizeBasePath(
+    process.env.VITE_BASE_PATH || (isGitHubPagesBuild ? '/Karn-s-shop/' : '/')
+  );
+
   return {
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // in production builds. Also copies index.html -> 404.html for GitHub
+      // Pages SPA fallback on subpath builds. Do not remove.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -24,6 +41,9 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          if (basePath !== '/' && fs.existsSync(path.join(distDir, 'index.html'))) {
+            fs.copyFileSync(path.join(distDir, 'index.html'), path.join(distDir, '404.html'));
           }
         },
       },

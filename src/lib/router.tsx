@@ -12,14 +12,36 @@ const RouterContext = createContext<RouterContextValue>({
   navigate: () => {},
 });
 
+const APP_BASE = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+function stripBase(pathname: string): string {
+  const clean = pathname || '/';
+  if (!APP_BASE) return clean;
+  if (clean === APP_BASE) return '/';
+  if (clean.startsWith(`${APP_BASE}/`)) {
+    return clean.slice(APP_BASE.length) || '/';
+  }
+  return clean;
+}
+
+function withBase(pathname: string): string {
+  const normalized = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  if (!APP_BASE) return normalized;
+  if (normalized === APP_BASE || normalized.startsWith(`${APP_BASE}/`)) {
+    return normalized;
+  }
+  return normalized === '/' ? `${APP_BASE}/` : `${APP_BASE}${normalized}`;
+}
+
 function readInitialLocation(): { pathname: string; search: string } {
   const params = new URLSearchParams(window.location.search);
   const routeParam = params.get('route');
   if (routeParam && routeParam.startsWith('/') && !routeParam.startsWith('//')) {
     const url = new URL(routeParam, window.location.origin);
     if (url.origin === window.location.origin) {
-      window.history.replaceState({}, '', url.pathname + url.search);
-      return { pathname: url.pathname, search: url.search };
+      const appPath = stripBase(url.pathname);
+      window.history.replaceState({}, '', withBase(appPath) + url.search);
+      return { pathname: appPath, search: url.search };
     }
   }
 
@@ -27,13 +49,14 @@ function readInitialLocation(): { pathname: string; search: string } {
   if (hash.startsWith('#/') && !hash.startsWith('#//')) {
     const url = new URL(hash.slice(1), window.location.origin);
     if (url.origin === window.location.origin) {
-      window.history.replaceState({}, '', url.pathname + url.search);
-      return { pathname: url.pathname, search: url.search };
+      const appPath = stripBase(url.pathname);
+      window.history.replaceState({}, '', withBase(appPath) + url.search);
+      return { pathname: appPath, search: url.search };
     }
   }
 
   return {
-    pathname: window.location.pathname || '/',
+    pathname: stripBase(window.location.pathname || '/'),
     search: window.location.search || '',
   };
 }
@@ -44,7 +67,7 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onPop = () => {
       setLoc({
-        pathname: window.location.pathname || '/',
+        pathname: stripBase(window.location.pathname || '/'),
         search: window.location.search || '',
       });
     };
@@ -54,12 +77,14 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
     const url = new URL(to, window.location.origin);
+    const appPath = stripBase(url.pathname);
+    const browserPath = withBase(appPath) + url.search;
     if (options?.replace) {
-      window.history.replaceState({}, '', url.pathname + url.search);
+      window.history.replaceState({}, '', browserPath);
     } else {
-      window.history.pushState({}, '', url.pathname + url.search);
+      window.history.pushState({}, '', browserPath);
     }
-    setLoc({ pathname: url.pathname, search: url.search });
+    setLoc({ pathname: appPath, search: url.search });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
@@ -107,9 +132,10 @@ export function Link({
   ariaLabel?: string;
 }) {
   const { navigate } = useRouter();
+  const href = to.startsWith('/') ? withBase(to) : to;
   return (
     <a
-      href={to}
+      href={href}
       aria-label={ariaLabel}
       className={className}
       onClick={(e) => {

@@ -19,7 +19,7 @@ function AuthSplitShell({
     <div className="grid min-h-screen bg-[#0A0A0B] lg:grid-cols-12">
       <div className="relative hidden overflow-hidden border-r border-[#27272A] lg:col-span-6 lg:block">
         <img
-          src="/src/assets/images/hero_editorial_desk_1798718968972.jpg"
+          src={`${import.meta.env.BASE_URL}src/assets/images/hero_editorial_desk_1798718968972.jpg`}
           alt="KARN BROTHERS study editions"
           referrerPolicy="no-referrer"
           className="h-full w-full object-cover"

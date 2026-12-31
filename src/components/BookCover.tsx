@@ -24,8 +24,12 @@ export function BookCover({
   imageUrl,
   compact = false,
 }: BookCoverProps) {
-  const normalizedUrl = (imageUrl || '').trim();
-  const isBundledEditorialBg = normalizedUrl.startsWith('/src/assets/images/');
+  const rawUrl = (imageUrl || '').trim();
+  const isBundledEditorialBg = rawUrl.startsWith('/src/assets/images/');
+  const baseUrl = import.meta.env.BASE_URL || '/';
+  const normalizedUrl = isBundledEditorialBg
+    ? `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}${rawUrl.slice(1)}`
+    : rawUrl;
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [loadState, setLoadState] = useState<{ url: string; state: 'loaded' | 'error' } | null>(
     null
