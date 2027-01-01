@@ -207,9 +207,8 @@ export function SignupPage() {
     try {
       const res = await apiFetch<{
         user: PublicUser;
-        emailVerificationRequired: boolean;
-        emailNotice: string | null;
-        previewVerificationToken: string | null;
+        verificationRequired: boolean;
+        message?: string;
       }>('/api/auth/signup', {
         method: 'POST',
         body: JSON.stringify({
@@ -220,10 +219,10 @@ export function SignupPage() {
         }),
       });
       setUser(res.user);
-      if (res.emailVerificationRequired && !res.user.emailVerified) {
+      if (res.verificationRequired && !res.user.emailVerified) {
         setVerificationInfo({
-          token: res.previewVerificationToken,
-          note: res.emailNotice,
+          token: null,
+          note: res.message || null,
         });
       } else {
         navigate('/', { replace: true });
@@ -392,19 +391,15 @@ export function ForgotPasswordPage() {
     setBusy(true);
     try {
       const res = await apiFetch<{
-        message: string;
+        ok: boolean;
         smtpConfigured: boolean;
-        providerNote: string;
-        previewResetToken: string | null;
+        message: string;
       }>('/api/auth/forgot-password', {
         method: 'POST',
         body: JSON.stringify({ email }),
       });
       setMessage(res.message);
-      setProviderNote(res.providerNote);
-      if (res.previewResetToken) {
-        setToken(res.previewResetToken);
-      }
+      setProviderNote('');
       setStep('RESET');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to process request.');

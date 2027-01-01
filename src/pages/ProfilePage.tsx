@@ -38,20 +38,11 @@ export function ProfilePage() {
     setNotice('');
     setError('');
     try {
-      const res = await apiFetch<{ previewVerificationToken: string | null; providerNote: string }>(
+      const res = await apiFetch<{ ok: boolean; delivered: boolean; message: string }>(
         '/api/auth/request-verification',
         { method: 'POST' }
       );
-      if (res.previewVerificationToken) {
-        await apiFetch('/api/auth/verify-email', {
-          method: 'POST',
-          body: JSON.stringify({ token: res.previewVerificationToken }),
-        });
-        setUser(user ? { ...user, emailVerified: true } : null);
-        setNotice('Email verified successfully.');
-      } else {
-        setNotice(res.providerNote);
-      }
+      setNotice(res.message);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not request verification.');
     }

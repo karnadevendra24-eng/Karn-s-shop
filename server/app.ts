@@ -348,6 +348,32 @@ export function createApiApp(): express.Express {
   app.use(cookieParser());
   app.use(express.json({ limit: '2mb' }));
 
+  const allowedOrigins = new Set<string>(
+    [
+      process.env.APP_URL,
+      ...(process.env.CORS_ORIGINS || '').split(','),
+    ]
+      .map((s) => (s || '').trim().replace(/\/+$/, ''))
+      .filter((s) => /^https?:\/\//i.test(s))
+  );
+
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin.replace(/\/+$/, '') : '';
+    const isAllowedOrigin = origin && allowedOrigins.has(origin);
+    if (isAllowedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(isAllowedOrigin ? 204 : 403).end();
+      return;
+    }
+    next();
+  });
+
   const authLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 30, keyPrefix: 'auth' });
   app.use('/api', requireCsrfHeader);
 
