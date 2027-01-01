@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { AdminLayout } from '../../components/AdminLayout';
 import { OrderStatusText } from '../../components/StatusLabel';
 import { apiFetch, ApiError, apiUrl } from '../../lib/api';
@@ -13,19 +14,35 @@ export function AdminPaymentsPage() {
   const [reasonById, setReasonById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
     try {
       const res = await apiFetch<{ submissions: PaymentSubmissionRecord[] }>('/api/admin/payments');
       setSubmissions(res.submissions);
+      setError('');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load payment queue.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    const timer = window.setInterval(onFocus, 15000);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
   }, [load]);
 
   const decide = async (sub: PaymentSubmissionRecord, decision: 'APPROVE' | 'REJECT') => {
@@ -57,6 +74,17 @@ export function AdminPaymentsPage() {
     <AdminLayout
       title="Payment Verification"
       subtitle="Verify the actual bank or UPI settlement outside this website before approving. Never approve solely because a UTR or screenshot was entered."
+      action={
+        <button
+          type="button"
+          onClick={() => void load(true)}
+          disabled={refreshing}
+          className="inline-flex min-h-[38px] items-center gap-2 border border-[#27272A] bg-[#121214] px-4 text-xs font-medium text-[#F5F3EE] hover:border-[#C9A44C] disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+        </button>
+      }
     >
       {error && <div role="alert" className="mb-4 border border-rose-500/40 bg-rose-950/20 p-3 text-xs text-rose-300">{error}</div>}
       {notice && <div className="mb-4 border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300">{notice}</div>}
@@ -154,27 +182,53 @@ export function AdminPaymentsPage() {
 export function AdminOrdersPage() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [filter, setFilter] = useState('ALL');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
     try {
       const res = await apiFetch<{ orders: OrderRecord[] }>('/api/admin/orders');
       setOrders(res.orders);
+      setError('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load orders.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    const timer = window.setInterval(onFocus, 15000);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
   }, [load]);
 
   const updateSupport = async (orderId: string, supportStatus: string) => {
-    await apiFetch(`/api/admin/orders/${orderId}/support`, {
-      method: 'PATCH',
-      body: JSON.stringify({ supportStatus }),
-    });
-    await load();
+    setError('');
+    setNotice('');
+    try {
+      await apiFetch(`/api/admin/orders/${orderId}/support`, {
+        method: 'PATCH',
+        body: JSON.stringify({ supportStatus }),
+      });
+      setNotice(`Order support status updated to ${supportStatus}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update support status.');
+    }
   };
 
   const visible = orders.filter((o) => filter === 'ALL' || o.status === filter);
@@ -183,7 +237,20 @@ export function AdminOrdersPage() {
     <AdminLayout
       title="Orders"
       subtitle="All customer orders with server-calculated pricing, UTR references, and support tracking."
+      action={
+        <button
+          type="button"
+          onClick={() => void load(true)}
+          disabled={refreshing}
+          className="inline-flex min-h-[38px] items-center gap-2 border border-[#27272A] bg-[#121214] px-4 text-xs font-medium text-[#F5F3EE] hover:border-[#C9A44C] disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+        </button>
+      }
     >
+      {error && <div role="alert" className="mb-4 border border-rose-500/40 bg-rose-950/20 p-3 text-xs text-rose-300">{error}</div>}
+      {notice && <div className="mb-4 border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300">{notice}</div>}
       <div className="mb-5 flex flex-wrap gap-1 border border-[#27272A] bg-[#121214] p-1 w-fit">
         {['ALL', 'AWAITING_PAYMENT', 'PENDING_VERIFICATION', 'PAID', 'REJECTED'].map((s) => (
           <button

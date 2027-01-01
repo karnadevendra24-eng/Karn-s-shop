@@ -14,11 +14,15 @@ export function AdminClassesPage() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const res = await apiFetch<{ classes: StoreClass[]; subjects: StoreSubject[] }>('/api/admin/classes');
-    setClasses(res.classes);
-    setSubjects(res.subjects);
-    if (res.classes[0] && !res.classes.some((c) => c.id === subjectClassId)) {
-      setSubjectClassId(res.classes[0].id);
+    try {
+      const res = await apiFetch<{ classes: StoreClass[]; subjects: StoreSubject[] }>('/api/admin/classes');
+      setClasses(res.classes);
+      setSubjects(res.subjects);
+      if (res.classes[0] && !res.classes.some((c) => c.id === subjectClassId)) {
+        setSubjectClassId(res.classes[0].id);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load classes and subjects.');
     }
   }, [subjectClassId]);
 
@@ -45,11 +49,18 @@ export function AdminClassesPage() {
   };
 
   const toggleClass = async (cls: StoreClass) => {
-    await apiFetch(`/api/admin/classes/${cls.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ enabled: !cls.enabled }),
-    });
-    await load();
+    setError('');
+    setNotice('');
+    try {
+      await apiFetch(`/api/admin/classes/${cls.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: !cls.enabled }),
+      });
+      setNotice(`${cls.name} ${!cls.enabled ? 'enabled' : 'disabled'}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update class.');
+    }
   };
 
   const handleAddSubject = async (e: React.FormEvent) => {
@@ -70,11 +81,18 @@ export function AdminClassesPage() {
   };
 
   const toggleSubject = async (s: StoreSubject) => {
-    await apiFetch(`/api/admin/subjects/${s.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ enabled: !s.enabled }),
-    });
-    await load();
+    setError('');
+    setNotice('');
+    try {
+      await apiFetch(`/api/admin/subjects/${s.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: !s.enabled }),
+      });
+      setNotice(`${s.name} ${!s.enabled ? 'enabled' : 'disabled'}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update subject.');
+    }
   };
 
   return (

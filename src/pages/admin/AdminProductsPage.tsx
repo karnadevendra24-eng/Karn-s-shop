@@ -770,11 +770,15 @@ export function AdminNewProductPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    apiFetch<{ classes: StoreClass[]; subjects: StoreSubject[] }>('/api/admin/products').then((res) => {
-      setClasses(res.classes);
-      setSubjects(res.subjects);
-      if (res.classes[0]) setClassId(res.classes[0].id);
-    });
+    apiFetch<{ classes: StoreClass[]; subjects: StoreSubject[] }>('/api/admin/products')
+      .then((res) => {
+        setClasses(res.classes);
+        setSubjects(res.subjects);
+        if (res.classes[0]) setClassId(res.classes[0].id);
+      })
+      .catch((err) => {
+        setError(err instanceof ApiError ? err.message : 'Failed to load classes and subjects.');
+      });
   }, []);
 
   useEffect(() => {

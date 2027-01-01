@@ -22,9 +22,13 @@ export function AdminCouponsPage() {
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
-    const res = await apiFetch<{ coupons: CouponRecord[]; classes: StoreClass[] }>('/api/admin/coupons');
-    setCoupons(res.coupons);
-    setClasses(res.classes);
+    try {
+      const res = await apiFetch<{ coupons: CouponRecord[]; classes: StoreClass[] }>('/api/admin/coupons');
+      setCoupons(res.coupons);
+      setClasses(res.classes);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load coupons.');
+    }
   }, []);
 
   useEffect(() => {
@@ -64,11 +68,18 @@ export function AdminCouponsPage() {
   };
 
   const toggleActive = async (c: CouponRecord) => {
-    await apiFetch(`/api/admin/coupons/${c.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ active: !c.active }),
-    });
-    await load();
+    setError('');
+    setNotice('');
+    try {
+      await apiFetch(`/api/admin/coupons/${c.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: !c.active }),
+      });
+      setNotice(`Coupon ${c.code} ${!c.active ? 'activated' : 'deactivated'}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update coupon.');
+    }
   };
 
   return (

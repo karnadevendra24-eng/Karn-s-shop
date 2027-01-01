@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { AdminLayout } from '../../components/AdminLayout';
 import { OrderStatusText } from '../../components/StatusLabel';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, ApiError } from '../../lib/api';
 import { Link } from '../../lib/router';
 import { formatDateTimeIn, formatInr } from '../../shared/pricing';
 import type { AuditLogRecord, OrderRecord, PaymentSubmissionRecord } from '../../shared/types';
@@ -32,20 +33,39 @@ interface OverviewPayload {
 export function AdminOverviewPage() {
   const [data, setData] = useState<OverviewPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
+    try {
+      const res = await apiFetch<OverviewPayload>('/api/admin/overview');
+      setData(res);
+      setError('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load latest admin overview data.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    apiFetch<OverviewPayload>('/api/admin/overview')
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
+    void load();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void load();
+      }
     };
-  }, []);
+    const timer = window.setInterval(onFocus, 15000);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [load]);
 
   const m = data?.metrics;
 
@@ -53,7 +73,23 @@ export function AdminOverviewPage() {
     <AdminLayout
       title="Overview & Reports"
       subtitle="Pending payment submissions are shown separately and are never counted as confirmed revenue."
+      action={
+        <button
+          type="button"
+          onClick={() => void load(true)}
+          disabled={refreshing}
+          className="inline-flex min-h-[38px] items-center gap-2 border border-[#27272A] bg-[#121214] px-4 text-xs font-medium text-[#F5F3EE] hover:border-[#C9A44C] disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+        </button>
+      }
     >
+      {error && (
+        <div role="alert" className="mb-6 border border-rose-500/40 bg-rose-950/20 p-4 text-xs text-rose-300">
+          {error}
+        </div>
+      )}
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((n) => (

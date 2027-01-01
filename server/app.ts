@@ -358,6 +358,10 @@ export function createApiApp(): express.Express {
   );
 
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
     const origin = typeof req.headers.origin === 'string' ? req.headers.origin.replace(/\/+$/, '') : '';
     const isAllowedOrigin = origin && allowedOrigins.has(origin);
     if (isAllowedOrigin) {
@@ -1508,6 +1512,7 @@ export function createApiApp(): express.Express {
       if (typeof req.body?.enabled === 'boolean') cls.enabled = req.body.enabled;
       if (typeof req.body?.sortOrder === 'number') cls.sortOrder = req.body.sortOrder;
       cls.updatedAt = new Date().toISOString();
+      addAudit(db, ctx.user, 'CLASS_UPDATED', 'CLASS', cls.id, `Updated class "${cls.name}" (enabled=${cls.enabled}).`);
       return cls;
     });
     if (!updated) {
@@ -1537,6 +1542,7 @@ export function createApiApp(): express.Express {
         updatedAt: now,
       };
       db.subjects.push(item);
+      addAudit(db, ctx.user, 'SUBJECT_CREATED', 'SUBJECT', item.id, `Added subject "${item.name}".`);
       return item;
     });
     res.status(201).json({ subject: sub });
@@ -1552,6 +1558,7 @@ export function createApiApp(): express.Express {
       if (typeof req.body?.name === 'string' && req.body.name.trim()) sub.name = req.body.name.trim().slice(0, 80);
       if (typeof req.body?.enabled === 'boolean') sub.enabled = req.body.enabled;
       sub.updatedAt = new Date().toISOString();
+      addAudit(db, ctx.user, 'SUBJECT_UPDATED', 'SUBJECT', sub.id, `Updated subject "${sub.name}" (enabled=${sub.enabled}).`);
       return sub;
     });
     if (!updated) {
@@ -1622,6 +1629,7 @@ export function createApiApp(): express.Express {
       if (typeof req.body?.active === 'boolean') coupon.active = req.body.active;
       if (typeof req.body?.description === 'string') coupon.description = req.body.description;
       coupon.updatedAt = new Date().toISOString();
+      addAudit(db, ctx.user, 'COUPON_UPDATED', 'COUPON', coupon.id, `Updated coupon ${coupon.code} (active=${coupon.active}).`);
       return coupon;
     });
     if (!updated) {
@@ -1650,6 +1658,7 @@ export function createApiApp(): express.Express {
       }
       if (req.body?.supportNote !== undefined) order.supportNote = String(req.body.supportNote || '').trim();
       order.updatedAt = new Date().toISOString();
+      addAudit(db, ctx.user, 'ORDER_SUPPORT_UPDATED', 'ORDER', order.id, `Updated support status for ${order.orderRef} to ${order.supportStatus}.`);
       return order;
     });
     if (!updated) {

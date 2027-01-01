@@ -18,18 +18,22 @@ export function AdminSettingsPage() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const res = await apiFetch<{
-      settings: StoreSettings;
-      paymentConfigured: boolean;
-      canManageUpi: boolean;
-      canManageWebsite: boolean;
-      smtpConfigured: boolean;
-    }>('/api/admin/settings');
-    setSettings(res.settings);
-    setPaymentConfigured(Boolean(res.paymentConfigured));
-    setCanManageUpi(res.canManageUpi);
-    setCanManageWebsite(res.canManageWebsite);
-    setSmtpConfigured(res.smtpConfigured);
+    try {
+      const res = await apiFetch<{
+        settings: StoreSettings;
+        paymentConfigured: boolean;
+        canManageUpi: boolean;
+        canManageWebsite: boolean;
+        smtpConfigured: boolean;
+      }>('/api/admin/settings');
+      setSettings(res.settings);
+      setPaymentConfigured(Boolean(res.paymentConfigured));
+      setCanManageUpi(res.canManageUpi);
+      setCanManageWebsite(res.canManageWebsite);
+      setSmtpConfigured(res.smtpConfigured);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load settings.');
+    }
   }, []);
 
   useEffect(() => {

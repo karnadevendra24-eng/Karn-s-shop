@@ -18,11 +18,15 @@ export function AdminCustomersPage() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const res = await apiFetch<{ customers: CustomerRow[]; products: Array<{ id: string; title: string }> }>(
-      '/api/admin/customers'
-    );
-    setCustomers(res.customers);
-    setProducts(res.products);
+    try {
+      const res = await apiFetch<{ customers: CustomerRow[]; products: Array<{ id: string; title: string }> }>(
+        '/api/admin/customers'
+      );
+      setCustomers(res.customers);
+      setProducts(res.products);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load customers.');
+    }
   }, []);
 
   useEffect(() => {
@@ -59,12 +63,18 @@ export function AdminCustomersPage() {
   };
 
   const handleRevoke = async (entId: string) => {
-    await apiFetch(`/api/admin/entitlements/${entId}/revoke`, {
-      method: 'POST',
-      body: JSON.stringify({ reason: 'Revoked by administrator' }),
-    });
-    setNotice('Access revoked.');
-    await load();
+    setError('');
+    setNotice('');
+    try {
+      await apiFetch(`/api/admin/entitlements/${entId}/revoke`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Revoked by administrator' }),
+      });
+      setNotice('Access revoked.');
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not revoke access.');
+    }
   };
 
   return (

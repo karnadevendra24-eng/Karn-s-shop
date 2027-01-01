@@ -80,19 +80,30 @@ export function StoreHomePage() {
 
   useEffect(() => {
     let active = true;
-    apiFetch<StoreBootstrapPayload>('/api/store/bootstrap')
-      .then((res) => {
-        if (!active) return;
-        setData(res);
-      })
-      .catch(() => {
-        if (active) setError('Could not load store catalog. Please refresh.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const fetchStore = () => {
+      apiFetch<StoreBootstrapPayload>('/api/store/bootstrap')
+        .then((res) => {
+          if (!active) return;
+          setData(res);
+          setError('');
+        })
+        .catch(() => {
+          if (active) setError('Could not load store catalog. Please refresh.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    fetchStore();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') fetchStore();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
     return () => {
       active = false;
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
     };
   }, []);
 

@@ -30,6 +30,7 @@ export async function apiFetch<T>(
   }
 
   const response = await fetch(apiUrl(url), {
+    cache: 'no-store',
     ...options,
     credentials: 'include',
     headers,

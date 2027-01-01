@@ -16,15 +16,25 @@ export function ClassCatalogPage({ classId }: { classId: string }) {
 
   useEffect(() => {
     let active = true;
-    apiFetch<StoreBootstrapPayload>('/api/store/bootstrap')
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const fetchCatalog = () => {
+      apiFetch<StoreBootstrapPayload>('/api/store/bootstrap')
+        .then((res) => {
+          if (active) setData(res);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    fetchCatalog();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') fetchCatalog();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
     return () => {
       active = false;
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
     };
   }, []);
 
