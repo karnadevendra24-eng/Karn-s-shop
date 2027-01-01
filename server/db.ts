@@ -238,57 +238,114 @@ export function withTransaction<T>(fn: (db: DatabaseSchema) => Promise<T> | T): 
   return run;
 }
 
-export async function bootstrapEnvMasterAdmin(): Promise<void> {
+export const DEFAULT_LOCKED_MASTER_ADMIN_EMAIL = 'karnadevendra24@gmail.com';
+
+export function getLockedMasterAdminEmail(): string {
   const envEmail = process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
+  return envEmail || DEFAULT_LOCKED_MASTER_ADMIN_EMAIL;
+}
+
+export async function bootstrapEnvMasterAdmin(): Promise<void> {
+  const lockedEmail = getLockedMasterAdminEmail();
   const envPassword = process.env.MASTER_ADMIN_PASSWORD || '';
-  if (!envEmail || envPassword.length < 8) return;
+  const hasEnvPassword = envPassword.length >= 8;
 
   await withTransaction(async (db) => {
-    if (db.adminProfiles.some((a) => a.role === 'MASTER_ADMIN' && a.active)) {
-      return;
-    }
     const now = new Date().toISOString();
-    let user: UserRecord | undefined = db.users.find((u) => u.email === envEmail);
-    if (!user) {
-      user = {
-        id: makeId('usr'),
-        email: envEmail,
-        displayName: 'Master Admin',
-        passwordHash: await hashPassword(envPassword),
-        emailVerified: true,
-        status: 'ACTIVE',
-        isAdmin: true,
+    let changed = false;
+
+    // Always strip any admin access that does not belong to the single locked owner account.
+    const removedAdmins = db.adminProfiles.filter(
+      (a) => a.email.trim().toLowerCase() !== lockedEmail || a.role !== 'MASTER_ADMIN'
+    );
+    if (removedAdmins.length > 0) {
+      const removedIds = new Set(removedAdmins.map((a) => a.userId));
+      db.adminProfiles = db.adminProfiles.filter(
+        (a) => a.email.trim().toLowerCase() === lockedEmail && a.role === 'MASTER_ADMIN'
+      );
+      db.sessions = db.sessions.filter((s) => !removedIds.has(s.userId));
+      changed = true;
+      db.auditLogs.unshift({
+        id: makeId('aud'),
+        action: 'UNAUTHORIZED_ADMINS_REVOKED',
+        actorUserId: null,
+        actorEmail: 'system',
+        actorRole: 'SYSTEM',
+        targetType: 'ADMIN',
+        targetId: null,
+        summary: `Revoked ${removedAdmins.length} non-owner admin profile(s) and their sessions under single Master Admin lock.`,
         createdAt: now,
-        updatedAt: now,
-      };
-      db.users.push(user);
-    } else {
-      user.isAdmin = true;
-      user.passwordHash = await hashPassword(envPassword);
-      user.updatedAt = now;
+      });
     }
-    const profile: AdminProfile = {
-      userId: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      role: 'MASTER_ADMIN',
-      permissions: [...DEFAULT_ROLE_PERMISSIONS.MASTER_ADMIN],
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    };
-    db.adminProfiles.push(profile);
-    db.auditLogs.unshift({
-      id: makeId('aud'),
-      action: 'MASTER_ADMIN_ENV_BOOTSTRAPPED',
-      actorUserId: user.id,
-      actorEmail: user.email,
-      actorRole: 'MASTER_ADMIN',
-      targetType: 'ADMIN',
-      targetId: user.id,
-      summary: `Bootstrapped initial Master Admin (${envEmail}) from environment variables.`,
-      createdAt: now,
-    });
+
+    // Ensure no other user carries the legacy isAdmin flag.
+    for (const u of db.users) {
+      if (u.email.trim().toLowerCase() !== lockedEmail && u.isAdmin) {
+        u.isAdmin = false;
+        u.updatedAt = now;
+        changed = true;
+      }
+    }
+
+    if (hasEnvPassword) {
+      let user: UserRecord | undefined = db.users.find(
+        (u) => u.email.trim().toLowerCase() === lockedEmail
+      );
+      const nextHash = await hashPassword(envPassword);
+      if (!user) {
+        user = {
+          id: makeId('usr'),
+          email: lockedEmail,
+          displayName: 'Master Admin',
+          passwordHash: nextHash,
+          emailVerified: true,
+          status: 'ACTIVE',
+          isAdmin: true,
+          createdAt: now,
+          updatedAt: now,
+        };
+        db.users.push(user);
+      } else {
+        user.email = lockedEmail;
+        user.isAdmin = true;
+        user.status = 'ACTIVE';
+        user.emailVerified = true;
+        user.passwordHash = nextHash;
+        user.updatedAt = now;
+      }
+
+      db.adminProfiles = [
+        {
+          userId: user.id,
+          email: lockedEmail,
+          displayName: user.displayName || 'Master Admin',
+          role: 'MASTER_ADMIN',
+          permissions: [...DEFAULT_ROLE_PERMISSIONS.MASTER_ADMIN],
+          active: true,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ];
+
+      // Invalidate all existing sessions on env-enforced lock boot so compromised cookies stop working immediately.
+      db.sessions = [];
+      changed = true;
+      db.auditLogs.unshift({
+        id: makeId('aud'),
+        action: 'MASTER_ADMIN_LOCK_ENFORCED',
+        actorUserId: user.id,
+        actorEmail: lockedEmail,
+        actorRole: 'MASTER_ADMIN',
+        targetType: 'ADMIN',
+        targetId: user.id,
+        summary: `Enforced single Master Admin lock for ${lockedEmail} from environment variables and cleared all prior sessions.`,
+        createdAt: now,
+      });
+    }
+
+    if (changed && db.auditLogs.length > 500) {
+      db.auditLogs.length = 500;
+    }
   });
 }
 

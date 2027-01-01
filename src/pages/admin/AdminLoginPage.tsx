@@ -34,7 +34,7 @@ export function AdminLoginPage() {
     try {
       const res = await apiFetch<{ user: PublicUser }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, requireAdmin: true }),
       });
       if (!res.user.adminProfile || !res.user.adminProfile.active) {
         setError('This account does not have active admin portal access.');
@@ -89,8 +89,8 @@ export function AdminLoginPage() {
         </h1>
         <p className="mt-2 text-xs leading-relaxed text-[#A19E95]">
           {needsSetup
-            ? 'No Master Admin account exists yet. Create the owner account below. This one-time setup locks permanently immediately after submission.'
-            : 'Restricted portal for authorized KARN BROTHERS administrators. Every sign-in and action is logged.'}
+            ? 'Locked single-owner setup. Only the authorized owner email can claim the sole Master Admin account.'
+            : 'Locked to the single authorized KARN BROTHERS Master Admin account. Additional admin accounts are disabled and every sign-in is logged.'}
         </p>
 
         {error && (

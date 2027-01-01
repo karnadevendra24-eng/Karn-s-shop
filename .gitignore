@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+server/data/
+server/storage/private_pdfs/
+server/storage/payment_proofs/

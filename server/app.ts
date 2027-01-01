@@ -43,6 +43,7 @@ import {
   bootstrapEnvMasterAdmin,
   BUNDLED_PUBLIC_MEDIA_DIR,
   ensureDirectories,
+  getLockedMasterAdminEmail,
   listOrphanFiles,
   PAYMENT_PROOFS_DIR,
   PRIVATE_PDFS_DIR,
@@ -115,7 +116,18 @@ function toPublicAdmin(profile: AdminProfile): PublicAdminProfile {
 }
 
 function getActiveAdminProfile(db: DatabaseSchema, userId: string): AdminProfile | null {
-  return db.adminProfiles.find((a) => a.userId === userId && a.active) || null;
+  const lockedEmail = getLockedMasterAdminEmail();
+  const user = db.users.find((u) => u.id === userId && u.status === 'ACTIVE');
+  if (!user || user.email.trim().toLowerCase() !== lockedEmail) return null;
+  return (
+    db.adminProfiles.find(
+      (a) =>
+        a.userId === userId &&
+        a.active &&
+        a.role === 'MASTER_ADMIN' &&
+        a.email.trim().toLowerCase() === lockedEmail
+    ) || null
+  );
 }
 
 function toPublicUser(db: DatabaseSchema, user: UserRecord): PublicUser {
@@ -311,10 +323,14 @@ function getMimeForExt(filename: string): string {
 
 function buildPublicSiteInfo(db: DatabaseSchema) {
   const publicSettings = extractPublicSettings(db.settings);
-  const hasMasterAdmin = db.adminProfiles.some((a) => a.role === 'MASTER_ADMIN' && a.active);
+  const lockedEmail = getLockedMasterAdminEmail();
+  const hasLockedMasterAdmin = db.adminProfiles.some(
+    (a) => a.role === 'MASTER_ADMIN' && a.active && a.email.trim().toLowerCase() === lockedEmail
+  );
+  const envPasswordConfigured = Boolean((process.env.MASTER_ADMIN_PASSWORD || '').length >= 8);
   return {
     ...publicSettings,
-    masterAdminSetupRequired: !hasMasterAdmin,
+    masterAdminSetupRequired: !hasLockedMasterAdmin && !envPasswordConfigured,
     paymentConfigured: isUpiPaymentConfigured(db.settings),
     smtpConfigured: isSmtpConfigured(),
   };
@@ -334,7 +350,9 @@ function handleUploadError(err: unknown, res: Response): boolean {
 
 export function createApiApp(): express.Express {
   ensureDirectories();
-  void bootstrapEnvMasterAdmin();
+  const bootstrapPromise = bootstrapEnvMasterAdmin().catch((err) => {
+    console.error('Failed to enforce Master Admin lock on startup:', err);
+  });
 
   const app = express();
   app.set('trust proxy', 1);
@@ -357,7 +375,8 @@ export function createApiApp(): express.Express {
       .filter((s) => /^https?:\/\//i.test(s))
   );
 
-  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
+    await bootstrapPromise;
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
@@ -525,20 +544,33 @@ export function createApiApp(): express.Express {
   app.post('/api/auth/login', authLimiter, async (req: Request, res: Response) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
+    const requireAdminLogin = Boolean(req.body?.requireAdmin);
     if (!email || !password) {
       res.status(400).json({ error: 'Email and password are required.' });
+      return;
+    }
+    if (requireAdminLogin && email !== getLockedMasterAdminEmail()) {
+      res.status(403).json({ error: 'This Admin Console is locked exclusively to the owner account.' });
       return;
     }
 
     try {
       const result = await withTransaction(async (db) => {
-        const user = db.users.find((u) => u.email === email);
+        const user = db.users.find((u) => u.email.trim().toLowerCase() === email);
         if (!user) return { status: 401 as const, error: 'Invalid email or password.' };
         if (user.status !== 'ACTIVE') {
           return { status: 403 as const, error: 'This account has been suspended. Contact support.' };
         }
         const ok = await verifyPassword(password, user.passwordHash);
         if (!ok) return { status: 401 as const, error: 'Invalid email or password.' };
+
+        const adminProfile = getActiveAdminProfile(db, user.id);
+        if (requireAdminLogin && !adminProfile) {
+          return {
+            status: 403 as const,
+            error: 'This account does not have Master Admin access.',
+          };
+        }
 
         const now = new Date().toISOString();
         user.lastLoginAt = now;
@@ -554,8 +586,8 @@ export function createApiApp(): express.Express {
           userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
           ip: getClientIp(req),
         });
-        if (getActiveAdminProfile(db, user.id)) {
-          addAudit(db, user, 'ADMIN_LOGIN', 'ADMIN', user.id, `Admin signed in (${email}).`);
+        if (adminProfile) {
+          addAudit(db, user, 'ADMIN_LOGIN', 'ADMIN', user.id, `Master Admin signed in (${email}).`);
         }
         return { status: 200 as const, rawToken, user: toPublicUser(db, user) };
       });
@@ -669,8 +701,16 @@ export function createApiApp(): express.Express {
     res.json({ user: updated });
   });
 
-  // --- ONE-TIME MASTER ADMIN CLAIM ---
+  // --- ONE-TIME MASTER ADMIN CLAIM (LOCKED TO SINGLE OWNER EMAIL) ---
   app.post('/api/admin/bootstrap-claim', authLimiter, async (req: Request, res: Response) => {
+    const lockedEmail = getLockedMasterAdminEmail();
+    if ((process.env.MASTER_ADMIN_PASSWORD || '').length >= 8) {
+      res.status(403).json({
+        error: 'Master Admin account is locked via server environment configuration.',
+      });
+      return;
+    }
+
     const email = String(req.body?.email || '').trim().toLowerCase();
     const displayName = String(req.body?.displayName || '').trim() || 'Master Admin';
     const password = String(req.body?.password || '');
@@ -679,6 +719,12 @@ export function createApiApp(): express.Express {
 
     if (!email || !email.includes('@')) {
       res.status(400).json({ error: 'Please enter a valid admin email address.' });
+      return;
+    }
+    if (email !== lockedEmail) {
+      res.status(403).json({
+        error: 'This Admin Console is locked exclusively to the owner email address.',
+      });
       return;
     }
     if (password.length < 8) {
@@ -691,15 +737,19 @@ export function createApiApp(): express.Express {
     }
 
     const result = await withTransaction(async (db) => {
-      if (db.adminProfiles.some((a) => a.role === 'MASTER_ADMIN' && a.active)) {
+      if (
+        db.adminProfiles.some(
+          (a) => a.role === 'MASTER_ADMIN' && a.active && a.email.trim().toLowerCase() === lockedEmail
+        )
+      ) {
         return { status: 409 as const, error: 'A Master Admin account is already configured.' };
       }
       const now = new Date().toISOString();
-      let user = db.users.find((u) => u.email === email);
+      let user = db.users.find((u) => u.email.trim().toLowerCase() === lockedEmail);
       if (!user) {
         user = {
           id: makeId('usr'),
-          email,
+          email: lockedEmail,
           displayName: displayName.slice(0, 120),
           passwordHash: await hashPassword(password),
           emailVerified: true,
@@ -711,6 +761,7 @@ export function createApiApp(): express.Express {
         };
         db.users.push(user);
       } else {
+        user.email = lockedEmail;
         user.displayName = displayName.slice(0, 120);
         user.passwordHash = await hashPassword(password);
         user.isAdmin = true;
@@ -720,37 +771,37 @@ export function createApiApp(): express.Express {
         user.lastLoginAt = now;
       }
 
-      const existingAdmin = db.adminProfiles.find((a) => a.userId === user!.id);
-      if (existingAdmin) {
-        existingAdmin.role = 'MASTER_ADMIN';
-        existingAdmin.permissions = [...DEFAULT_ROLE_PERMISSIONS.MASTER_ADMIN];
-        existingAdmin.active = true;
-        existingAdmin.updatedAt = now;
-      } else {
-        db.adminProfiles.push({
+      // Single Master Admin lock: remove any other admin profiles & sessions.
+      for (const u of db.users) {
+        if (u.id !== user.id) u.isAdmin = false;
+      }
+      db.adminProfiles = [
+        {
           userId: user.id,
-          email: user.email,
+          email: lockedEmail,
           displayName: user.displayName,
           role: 'MASTER_ADMIN',
           permissions: [...DEFAULT_ROLE_PERMISSIONS.MASTER_ADMIN],
           active: true,
           createdAt: now,
           updatedAt: now,
-        });
-      }
+        },
+      ];
 
       const rawToken = generateToken(32);
-      db.sessions.push({
-        id: makeId('ses'),
-        tokenHash: hashToken(rawToken),
-        userId: user.id,
-        createdAt: now,
-        expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
-        lastSeenAt: now,
-        userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
-        ip: getClientIp(req),
-      });
-      addAudit(db, user, 'MASTER_ADMIN_CLAIMED', 'ADMIN', user.id, `Claimed Master Admin account (${email}).`);
+      db.sessions = [
+        {
+          id: makeId('ses'),
+          tokenHash: hashToken(rawToken),
+          userId: user.id,
+          createdAt: now,
+          expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
+          lastSeenAt: now,
+          userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
+          ip: getClientIp(req),
+        },
+      ];
+      addAudit(db, user, 'MASTER_ADMIN_CLAIMED', 'ADMIN', user.id, `Claimed locked Master Admin account (${lockedEmail}).`);
       return { status: 201 as const, rawToken, user: toPublicUser(db, user) };
     });
 
@@ -1836,104 +1887,28 @@ export function createApiApp(): express.Express {
   app.get('/api/admin/admins', (req: Request, res: Response) => {
     const ctx = requireAdmin(req, res, 'MANAGE_ADMINS');
     if (!ctx) return;
-    res.json({ admins: ctx.db.adminProfiles.map(toPublicAdmin) });
+    const lockedEmail = getLockedMasterAdminEmail();
+    res.json({
+      admins: ctx.db.adminProfiles
+        .filter((a) => a.email.trim().toLowerCase() === lockedEmail && a.role === 'MASTER_ADMIN')
+        .map(toPublicAdmin),
+    });
   });
 
-  app.post('/api/admin/admins', async (req: Request, res: Response) => {
+  app.post('/api/admin/admins', (req: Request, res: Response) => {
     const ctx = requireAdmin(req, res, 'MANAGE_ADMINS');
     if (!ctx) return;
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    const password = String(req.body?.password || '');
-    const role: AdminRole =
-      req.body?.role && req.body.role in DEFAULT_ROLE_PERMISSIONS ? req.body.role : 'CUSTOM_ADMIN';
-    const permissions: AdminPermission[] = Array.isArray(req.body?.permissions)
-      ? req.body.permissions.filter((p: string): p is AdminPermission => ALL_PERMISSIONS.includes(p as AdminPermission))
-      : [...DEFAULT_ROLE_PERMISSIONS[role]];
-
-    if (!email || !email.includes('@')) {
-      res.status(400).json({ error: 'Valid email is required.' });
-      return;
-    }
-    if (password.length < 8) {
-      res.status(400).json({ error: 'Admin password must be at least 8 characters.' });
-      return;
-    }
-
-    const result = await withTransaction(async (db) => {
-      const now = new Date().toISOString();
-      let targetUser = db.users.find((u) => u.email === email);
-      if (!targetUser) {
-        targetUser = {
-          id: makeId('usr'),
-          email,
-          displayName: String(req.body?.displayName || email.split('@')[0]).slice(0, 120),
-          passwordHash: await hashPassword(password),
-          emailVerified: true,
-          status: 'ACTIVE',
-          isAdmin: true,
-          createdAt: now,
-          updatedAt: now,
-        };
-        db.users.push(targetUser);
-      } else {
-        targetUser.isAdmin = true;
-        targetUser.passwordHash = await hashPassword(password);
-        targetUser.updatedAt = now;
-      }
-      if (db.adminProfiles.some((a) => a.userId === targetUser!.id)) {
-        return { status: 409 as const, error: 'That user already has an admin profile.' };
-      }
-      const profile: AdminProfile = {
-        userId: targetUser.id,
-        email: targetUser.email,
-        displayName: targetUser.displayName,
-        role,
-        permissions,
-        active: true,
-        createdAt: now,
-        updatedAt: now,
-        invitedByUserId: ctx.user.id,
-      };
-      db.adminProfiles.push(profile);
-      addAudit(db, ctx.user, 'ADMIN_CREATED', 'ADMIN', targetUser.id, `Added ${role} (${email}).`);
-      return { status: 201 as const, admin: toPublicAdmin(profile) };
+    res.status(403).json({
+      error: 'Single Master Admin lock is enabled. Additional admin accounts cannot be created.',
     });
-
-    if ('error' in result) {
-      res.status(result.status).json({ error: result.error });
-      return;
-    }
-    res.status(201).json({ admin: result.admin });
   });
 
-  app.patch('/api/admin/admins/:userId', async (req: Request, res: Response) => {
+  app.patch('/api/admin/admins/:userId', (req: Request, res: Response) => {
     const ctx = requireAdmin(req, res, 'MANAGE_ADMINS');
     if (!ctx) return;
-    const targetId = paramStr(req.params.userId);
-    const updated = await withTransaction((db) => {
-      const prof = db.adminProfiles.find((a) => a.userId === targetId);
-      if (!prof) return null;
-      if (req.body?.role && req.body.role in DEFAULT_ROLE_PERMISSIONS) prof.role = req.body.role;
-      if (Array.isArray(req.body?.permissions)) {
-        prof.permissions = req.body.permissions.filter((p: string): p is AdminPermission =>
-          ALL_PERMISSIONS.includes(p as AdminPermission)
-        );
-      }
-      if (typeof req.body?.active === 'boolean') {
-        prof.active = req.body.active;
-        if (!prof.active) {
-          db.sessions = db.sessions.filter((s) => s.userId !== prof.userId);
-        }
-      }
-      prof.updatedAt = new Date().toISOString();
-      addAudit(db, ctx.user, 'ADMIN_UPDATED', 'ADMIN', prof.userId, `Updated admin ${prof.email}.`);
-      return toPublicAdmin(prof);
+    res.status(403).json({
+      error: 'Single Master Admin lock is enabled. Admin roles and ownership cannot be changed.',
     });
-    if (!updated) {
-      res.status(404).json({ error: 'Admin account not found.' });
-      return;
-    }
-    res.json({ admin: updated });
   });
 
   app.post('/api/admin/admins/:userId/revoke-sessions', async (req: Request, res: Response) => {
