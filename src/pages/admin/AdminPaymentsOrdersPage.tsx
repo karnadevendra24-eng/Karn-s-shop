@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AdminLayout } from '../../components/AdminLayout';
 import { OrderStatusText } from '../../components/StatusLabel';
-import { apiFetch, ApiError } from '../../lib/api';
+import { apiFetch, ApiError, apiUrl } from '../../lib/api';
 import { formatDateTimeIn, formatInr } from '../../shared/pricing';
 import type { OrderRecord, PaymentSubmissionRecord } from '../../shared/types';
 
@@ -98,13 +98,13 @@ export function AdminPaymentsPage() {
                 {sub.proofImageUrl && (
                   <div className="shrink-0">
                     <a
-                      href={sub.proofImageUrl}
+                      href={apiUrl(sub.proofImageUrl)}
                       target="_blank"
                       rel="noreferrer"
                       className="block border border-[#27272A] bg-[#0A0A0B] p-1"
                     >
                       <img
-                        src={sub.proofImageUrl}
+                        src={apiUrl(sub.proofImageUrl)}
                         alt={`Payment proof for ${sub.orderRef}`}
                         className="h-28 w-40 object-cover"
                       />

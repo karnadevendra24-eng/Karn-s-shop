@@ -10,6 +10,15 @@ export class ApiError extends Error {
   }
 }
 
+const rawApiBase = (import.meta.env.VITE_API_URL || '').trim();
+export const API_BASE_URL = rawApiBase.replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  if (/^(https?:\/\/|data:|blob:)/i.test(path)) return path;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
 export async function apiFetch<T>(
   url: string,
   options: RequestInit = {}
@@ -20,7 +29,7 @@ export async function apiFetch<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(url, {
+  const response = await fetch(apiUrl(url), {
     ...options,
     credentials: 'include',
     headers,

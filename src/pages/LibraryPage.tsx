@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { CustomerLayout } from '../components/Layout';
 import { BookCover } from '../components/BookCover';
-import { apiFetch } from '../lib/api';
+import { apiFetch, apiUrl } from '../lib/api';
 import { Link } from '../lib/router';
 import { formatBytes, formatDateTimeIn } from '../shared/pricing';
 import type { EntitlementRecord, PublicProduct } from '../shared/types';
@@ -36,7 +36,7 @@ export function LibraryPage() {
   const handleDownload = async (item: LibraryItem) => {
     setDownloadError('');
     try {
-      const response = await fetch(`/api/library/${encodeURIComponent(item.product.id)}/download`, {
+      const response = await fetch(apiUrl(`/api/library/${encodeURIComponent(item.product.id)}/download`), {
         method: 'GET',
         credentials: 'include',
         headers: { 'X-Requested-With': 'KarnBrothers' },
