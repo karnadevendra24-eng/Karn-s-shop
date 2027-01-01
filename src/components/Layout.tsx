@@ -249,6 +249,14 @@ export function CustomerLayout({
             <Link to="/contact" className="transition-colors hover:text-[#F5F3EE] whitespace-nowrap">
               Contact
             </Link>
+            {(user?.adminProfile?.active || publicInfo?.masterAdminSetupRequired) && (
+              <Link
+                to={user?.adminProfile?.active ? '/admin' : '/admin/login'}
+                className="transition-colors hover:text-[#E2C87B] whitespace-nowrap"
+              >
+                Admin
+              </Link>
+            )}
           </nav>
         </div>
       </footer>

@@ -1,5 +1,3 @@
-import { handleStaticApiRequest } from './staticApi';
-
 export class ApiError extends Error {
   status: number;
   data: Record<string, unknown>;
@@ -16,13 +14,25 @@ export async function apiFetch<T>(
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const result = await handleStaticApiRequest(url, options);
-  if (result.status >= 400) {
-    const msg =
-      typeof result.data.error === 'string' && result.data.error
-        ? result.data.error
-        : `Request failed (${result.status}).`;
-    throw new ApiError(msg, result.status, result.data);
+  const headers = new Headers(options.headers || {});
+  headers.set('X-Requested-With', 'KarnBrothers');
+  if (!(options.body instanceof FormData) && options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
   }
-  return result.data as T;
+
+  const response = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers,
+  });
+
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok) {
+    const msg =
+      typeof data.error === 'string' && data.error
+        ? data.error
+        : `Request failed (${response.status}).`;
+    throw new ApiError(msg, response.status, data);
+  }
+  return data as T;
 }

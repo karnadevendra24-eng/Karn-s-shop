@@ -33,10 +33,38 @@ export function LibraryPage() {
     };
   }, []);
 
-  const handleDownload = async (_item: LibraryItem) => {
-    setDownloadError(
-      'Direct private PDF downloads require a backend file server. This site is currently running in static mode for GitHub Pages.'
-    );
+  const handleDownload = async (item: LibraryItem) => {
+    setDownloadError('');
+    try {
+      const response = await fetch(`/api/library/${encodeURIComponent(item.product.id)}/download`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'KarnBrothers' },
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ error: 'Download denied.' }));
+        setDownloadError(typeof err.error === 'string' ? err.error : 'Unable to download PDF.');
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = item.product.pdfOriginalName || `${item.product.slug}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setItems((prev) =>
+        prev.map((x) =>
+          x.entitlement.id === item.entitlement.id
+            ? { ...x, downloadCount: x.downloadCount + 1, lastDownloadedAt: new Date().toISOString() }
+            : x
+        )
+      );
+    } catch {
+      setDownloadError('Download failed. Please check your connection and try again.');
+    }
   };
 
   return (
@@ -45,7 +73,7 @@ export function LibraryPage() {
         <div className="border-b border-[#27272A] pb-6">
           <h1 className="font-display text-3xl font-semibold text-[#F5F3EE]">My Library</h1>
           <p className="mt-1.5 text-sm text-[#A19E95]">
-            Only eBooks with verified and approved entitlements appear here. Private PDF streaming requires a backend server.
+            Only eBooks with verified and approved entitlements appear here. Downloads are authenticated on the server each time.
           </p>
         </div>
 

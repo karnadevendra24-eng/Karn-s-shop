@@ -64,6 +64,7 @@ function AuthSplitShell({
           <Link to="/terms" className="hover:text-[#F5F3EE]">Terms</Link>
           <Link to="/privacy" className="hover:text-[#F5F3EE]">Privacy</Link>
           <Link to="/refund-policy" className="hover:text-[#F5F3EE]">Refund</Link>
+          <Link to="/admin/login" className="hover:text-[#E2C87B]">Admin</Link>
         </div>
       </div>
     </div>

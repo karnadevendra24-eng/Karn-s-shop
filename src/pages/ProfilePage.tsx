@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { CustomerLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, ApiError } from '../lib/api';
-import { useRouter } from '../lib/router';
+import { Link, useRouter } from '../lib/router';
 import { formatDateTimeIn } from '../shared/pricing';
 import type { PublicUser } from '../shared/types';
 
 export function ProfilePage() {
-  const { user, setUser, logout } = useAuth();
+  const { user, publicInfo, setUser, logout } = useAuth();
   const { navigate } = useRouter();
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [notice, setNotice] = useState('');
@@ -134,6 +134,30 @@ export function ProfilePage() {
               {busy ? 'Saving…' : 'Save Changes'}
             </button>
           </form>
+
+          {(user?.adminProfile?.active || publicInfo?.masterAdminSetupRequired) && (
+            <div className="flex flex-wrap items-center justify-between gap-4 border border-[#C9A44C]/40 bg-[#121214] p-6">
+              <div>
+                <p className="flex items-center gap-2 text-sm font-medium text-[#E2C87B]">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {user?.adminProfile?.active ? 'Admin Console' : 'Claim Master Admin'}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs text-[#A19E95]">
+                  {user?.adminProfile?.active
+                    ? 'Manage eBooks, covers, UPI QR settings, and payment approvals live.'
+                    : 'One-time setup: claim ownership of the Admin Console for this store.'}
+                </p>
+              </div>
+              <Link
+                to={user?.adminProfile?.active ? '/admin' : '/admin/login'}
+                className="inline-flex min-h-[40px] items-center bg-[#C9A44C] px-5 text-xs font-semibold text-[#0A0A0B] hover:bg-[#D8B863]"
+              >
+                {user?.adminProfile?.active ? 'Open Admin Panel' : 'Set Up Admin'}
+              </Link>
+            </div>
+          )}
 
           <div className="flex items-center justify-between border border-[#27272A] bg-[#121214] p-6">
             <div>

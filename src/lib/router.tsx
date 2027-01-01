@@ -44,7 +44,7 @@ function readInitialLocation(): { pathname: string; search: string } {
     const url = new URL(routeParam, window.location.origin);
     if (url.origin === window.location.origin) {
       const appPath = stripBase(url.pathname);
-      window.history.replaceState({}, '', withBase(appPath) + url.search);
+      window.history.replaceState({}, '', `${withBase('/')}#${appPath}${url.search}`);
       return { pathname: appPath, search: url.search };
     }
   }
@@ -54,7 +54,6 @@ function readInitialLocation(): { pathname: string; search: string } {
     const url = new URL(hash.slice(1), window.location.origin);
     if (url.origin === window.location.origin) {
       const appPath = stripBase(url.pathname);
-      window.history.replaceState({}, '', withBase(appPath) + url.search);
       return { pathname: appPath, search: url.search };
     }
   }
@@ -69,20 +68,24 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
   const [loc, setLoc] = useState(readInitialLocation);
 
   useEffect(() => {
-    const onPop = () => {
-      setLoc({
-        pathname: stripBase(window.location.pathname || '/'),
-        search: window.location.search || '',
-      });
+    const syncLocation = () => {
+      setLoc(readInitialLocation());
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('popstate', syncLocation);
+    window.addEventListener('hashchange', syncLocation);
+    return () => {
+      window.removeEventListener('popstate', syncLocation);
+      window.removeEventListener('hashchange', syncLocation);
+    };
   }, []);
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
     const url = new URL(to, window.location.origin);
     const appPath = stripBase(url.pathname);
-    const browserPath = withBase(appPath) + url.search;
+    const isUsingHash = window.location.hash.startsWith('#/');
+    const browserPath = isUsingHash
+      ? `${withBase('/')}#${appPath}${url.search}`
+      : withBase(appPath) + url.search;
     if (options?.replace) {
       window.history.replaceState({}, '', browserPath);
     } else {

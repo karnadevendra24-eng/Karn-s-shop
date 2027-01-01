@@ -7,16 +7,16 @@ import { defineConfig } from 'vite';
 const rootDir = import.meta.dirname;
 
 export default defineConfig({
-  base: '/Karn-s-shop/',
+  base: '/',
   plugins: [
     react(),
     tailwindcss(),
-    // Copies src/assets into dist/ so unbundled asset URLs still resolve,
-    // and copies index.html -> 404.html for GitHub Pages SPA deep links.
+    // Copies src/assets into dist/ so unbundled asset URLs like "/src/assets/images/..."
+    // still resolve in production builds. Do not remove.
     {
       name: 'copy-unbundled-src-assets',
       apply: 'build',
-      closeBundle(error) {
+      closeBundle(error?: Error): void {
         if (error) {
           return;
         }
@@ -25,10 +25,6 @@ export default defineConfig({
         const distAssets = path.resolve(distDir, 'src/assets');
         if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
           fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
-        }
-        const indexHtml = path.join(distDir, 'index.html');
-        if (fs.existsSync(indexHtml)) {
-          fs.copyFileSync(indexHtml, path.join(distDir, '404.html'));
         }
       },
     },

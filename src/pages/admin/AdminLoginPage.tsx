@@ -6,7 +6,7 @@ import { Link, useRouter } from '../../lib/router';
 import type { PublicUser } from '../../shared/types';
 
 export function AdminLoginPage() {
-  const { publicInfo, setUser, refreshPublicInfo } = useAuth();
+  const { publicInfo, loading, setUser, refreshPublicInfo } = useAuth();
   const { navigate } = useRouter();
   const needsSetup = Boolean(publicInfo?.masterAdminSetupRequired);
 
@@ -16,6 +16,14 @@ export function AdminLoginPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0A0A0B] text-sm text-[#A19E95]">
+        Loading Admin Portal…
+      </div>
+    );
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
