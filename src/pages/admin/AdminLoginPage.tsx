@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch, ApiError } from '../../lib/api';
-import { Link, useRouter } from '../../lib/router';
+import { useRouter } from '../../lib/router';
 import type { PublicUser } from '../../shared/types';
 
 export function AdminLoginPage() {
@@ -14,6 +14,8 @@ export function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -134,16 +136,27 @@ export function AdminLoginPage() {
             <label htmlFor="admin-password" className="block text-xs font-medium text-[#D8D4C9]">
               Password
             </label>
-            <input
-              id="admin-password"
-              type="password"
-              required
-              autoComplete={needsSetup ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={needsSetup ? 'At least 8 characters' : 'Enter password'}
-              className="min-h-[42px] w-full border border-[#27272A] bg-[#0A0A0B] px-3.5 text-sm text-[#F5F3EE] focus:border-[#C9A44C] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                id="admin-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={needsSetup ? 8 : undefined}
+                autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={needsSetup ? 'At least 8 characters' : 'Enter password'}
+                className="min-h-[42px] w-full border border-[#27272A] bg-[#0A0A0B] pl-3.5 pr-11 text-sm text-[#F5F3EE] focus:border-[#C9A44C] focus:outline-none"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-0 top-0 flex h-full w-10 items-center justify-center text-[#A19E95] hover:text-[#F5F3EE]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </div>
           </div>
 
           {needsSetup && (
@@ -151,16 +164,31 @@ export function AdminLoginPage() {
               <label htmlFor="admin-confirm" className="block text-xs font-medium text-[#D8D4C9]">
                 Confirm password
               </label>
-              <input
-                id="admin-confirm"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password"
-                className="min-h-[42px] w-full border border-[#27272A] bg-[#0A0A0B] px-3.5 text-sm text-[#F5F3EE] focus:border-[#C9A44C] focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  id="admin-confirm"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                  className="min-h-[42px] w-full border border-[#27272A] bg-[#0A0A0B] pl-3.5 pr-11 text-sm text-[#F5F3EE] focus:border-[#C9A44C] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  className="absolute right-0 top-0 flex h-full w-10 items-center justify-center text-[#A19E95] hover:text-[#F5F3EE]"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
           )}
 
@@ -178,9 +206,9 @@ export function AdminLoginPage() {
         </form>
 
         <div className="mt-6 border-t border-[#27272A] pt-4 text-center text-xs text-[#A19E95]">
-          <Link to="/login" className="hover:text-[#F5F3EE]">
+          <a href="/login" className="hover:text-[#F5F3EE]">
             Return to Customer Sign In
-          </Link>
+          </a>
         </div>
       </div>
     </div>

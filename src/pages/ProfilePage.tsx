@@ -3,7 +3,7 @@ import { LogOut, ShieldCheck } from 'lucide-react';
 import { CustomerLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, ApiError } from '../lib/api';
-import { Link, useRouter } from '../lib/router';
+import { useRouter } from '../lib/router';
 import { formatDateTimeIn } from '../shared/pricing';
 import type { PublicUser } from '../shared/types';
 
@@ -150,12 +150,12 @@ export function ProfilePage() {
                     : 'One-time setup: claim ownership of the Admin Console for this store.'}
                 </p>
               </div>
-              <Link
-                to={user?.adminProfile?.active ? '/admin' : '/admin/login'}
+              <a
+                href={user?.adminProfile?.active ? '/admin' : '/admin/login'}
                 className="inline-flex min-h-[40px] items-center bg-[#C9A44C] px-5 text-xs font-semibold text-[#0A0A0B] hover:bg-[#D8B863]"
               >
                 {user?.adminProfile?.active ? 'Open Admin Panel' : 'Set Up Admin'}
-              </Link>
+              </a>
             </div>
           )}
 

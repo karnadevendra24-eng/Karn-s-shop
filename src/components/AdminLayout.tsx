@@ -112,12 +112,12 @@ export function AdminLayout({
           </p>
         </div>
         <div className="flex flex-col gap-1">
-          <Link
-            to="/"
+          <a
+            href="/"
             className="flex min-h-[36px] items-center px-2 text-xs text-[#A19E95] hover:text-[#F5F3EE]"
           >
             View Customer Store
-          </Link>
+          </a>
           <button
             type="button"
             onClick={handleSignOut}

@@ -8,6 +8,14 @@ const rootDir = import.meta.dirname;
 
 export default defineConfig({
   base: '/',
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(rootDir, 'index.html'),
+        admin: path.resolve(rootDir, 'admin.html'),
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

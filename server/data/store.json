@@ -1,0 +1,219 @@
+{
+  "users": [
+    {
+      "id": "usr-25875527339f7a48",
+      "email": "karnadevendra24@gmail.com",
+      "displayName": "Master Admin",
+      "passwordHash": "scrypt:51455cce618ce85ddbd481323505168c:3c2d4248cc240307f6170bfae228b1dafea2fa965e074f2556f8ba3253fed10a69ea8e2fb0ff504716bdb53bd1e843ca7fa8d90ea65d143bea734067d3d7d2e0",
+      "emailVerified": true,
+      "status": "ACTIVE",
+      "isAdmin": false,
+      "createdAt": "2027-01-01T08:46:24.598Z",
+      "updatedAt": "2027-01-01T09:33:08.682Z",
+      "lastLoginAt": "2027-01-01T08:59:44.950Z"
+    }
+  ],
+  "adminProfiles": [],
+  "sessions": [],
+  "tokens": [],
+  "classes": [
+    {
+      "id": "class-9",
+      "name": "Class 9",
+      "slug": "class-9",
+      "description": "Complete exam preparation series: Sample Papers, MPQ, Examination Hacks, and Exam Cheat Sheets.",
+      "enabled": true,
+      "sortOrder": 1,
+      "isDemoSeed": false,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    },
+    {
+      "id": "class-10",
+      "name": "Class 10",
+      "slug": "class-10",
+      "description": "Board preparation series — upcoming editions managed directly from Admin.",
+      "enabled": true,
+      "sortOrder": 2,
+      "isDemoSeed": false,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    },
+    {
+      "id": "class-11",
+      "name": "Class 11",
+      "slug": "class-11",
+      "description": "Senior secondary foundations — ready for new uploads in Admin.",
+      "enabled": true,
+      "sortOrder": 3,
+      "isDemoSeed": false,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    },
+    {
+      "id": "class-12",
+      "name": "Class 12",
+      "slug": "class-12",
+      "description": "Board mastery editions — ready for new uploads in Admin.",
+      "enabled": true,
+      "sortOrder": 4,
+      "isDemoSeed": false,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    }
+  ],
+  "subjects": [
+    {
+      "id": "subj-all-9",
+      "name": "All Subjects",
+      "slug": "all-subjects",
+      "classId": "class-9",
+      "enabled": true,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    },
+    {
+      "id": "subj-math-9",
+      "name": "Mathematics",
+      "slug": "mathematics",
+      "classId": "class-9",
+      "enabled": true,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    },
+    {
+      "id": "subj-sci-9",
+      "name": "Science",
+      "slug": "science",
+      "classId": "class-9",
+      "enabled": true,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    },
+    {
+      "id": "subj-eng-9",
+      "name": "English",
+      "slug": "english",
+      "classId": "class-9",
+      "enabled": true,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    },
+    {
+      "id": "subj-sst-9",
+      "name": "Social Science",
+      "slug": "social-science",
+      "classId": "class-9",
+      "enabled": true,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    }
+  ],
+  "products": [
+    {
+      "id": "prd-aa66c074e4648546",
+      "title": "Class 9 Maths Most Probable Questions 2026-27 | 115 Solved Questions + Visual Notes (CBSE, Ganita Manjari)",
+      "slug": "class-9-maths-most-probable-questions-2026-27",
+      "subtitle": "115 Solved Questions • Visual Notes • Mindmaps • 1 Sample Paper | Digital PDF, No Refunds",
+      "classId": "class-9",
+      "subjectId": "subj-math-9",
+      "category": "Sample Papers",
+      "description": "Class 9 Maths Most Probable Questions 2026-27 (CBSE, Ganita Manjari) — 115 solved questions with visual notes, chapter mindmaps, and 1 full sample paper for focused exam revision.",
+      "highlights": [
+        "115 most probable solved Maths questions",
+        "Visual notes and concise mindmaps for quick revision",
+        "Includes 1 practice sample paper aligned with CBSE pattern",
+        "Clean digital PDF edition formatted for mobile and desktop study"
+      ],
+      "pageCount": null,
+      "language": "English",
+      "priceInr": 49,
+      "salePriceInr": null,
+      "status": "PUBLISHED",
+      "coverImageUrl": "/media/cover-1798723751441-zwFhOnJp.jpg",
+      "privatePdfKey": null,
+      "pdfOriginalName": null,
+      "pdfSizeBytes": null,
+      "isDemoSeed": false,
+      "createdAt": "2027-01-01T08:26:02.088Z",
+      "updatedAt": "2027-01-01T08:26:02.088Z"
+    }
+  ],
+  "coupons": [],
+  "couponRedemptions": [],
+  "orders": [],
+  "paymentSubmissions": [],
+  "entitlements": [],
+  "downloadLogs": [],
+  "settings": {
+    "storeName": "KARN BROTHERS",
+    "publisherName": "KARN BROTHERS PRIVATE LIMITED",
+    "tagline": "Precision-edited academic editions for board and annual exam excellence.",
+    "supportEmail": "support@karnbrothers.in",
+    "supportPhone": "",
+    "supportHours": "Monday to Saturday, 10:00 AM – 6:00 PM IST",
+    "announcementBanner": "New Class 9 academic editions are now live with instant digital library access after payment verification.",
+    "requireEmailVerification": false,
+    "allowCouponStacking": false,
+    "upiId": "9934228465-2@ybl",
+    "payeeName": "Mina Devi",
+    "upiQrImageUrl": "/media/upi-qr-phonepe.jpg",
+    "upiNotePrefix": "KBORDER",
+    "upiDeepLinkEnabled": true,
+    "termsContent": "1. Digital Editions: All eBooks sold on KARN BROTHERS are licensed for personal, non-commercial study use by the purchasing student account.\n2. Account Integrity: Customers are responsible for maintaining the confidentiality of their login credentials.\n3. Manual UPI Verification: Orders are fulfilled only after an authorized administrator verifies the payment against the bank or UPI settlement record.",
+    "privacyContent": "1. Data Minimization: We collect your email address, optional display name, order history, and manually submitted payment references solely to fulfill eBook orders and provide support.\n2. Security: We never ask for your email account password, card number, UPI PIN, or OTP.\n3. Access Control: Customers can only view their own orders and download their own approved eBooks.",
+    "refundContent": "1. Digital Goods: Because eBooks are digital publications delivered after verification, approved purchases are generally non-refundable once accessed.\n2. Duplicate or Failed Transfers: If a payment was debited twice or rejected during verification, contact support with your Order Reference and UTR for manual review.\n3. Verification Window: Manual UPI reviews are typically completed during published support hours.",
+    "updatedAt": "2027-01-01T08:26:02.088Z"
+  },
+  "auditLogs": [
+    {
+      "id": "aud-reset-1798795988682",
+      "action": "MASTER_ADMIN_RESET",
+      "actorUserId": null,
+      "actorEmail": "system",
+      "actorRole": "SYSTEM",
+      "targetType": "ADMIN",
+      "targetId": null,
+      "summary": "Reset Master Admin configuration (previously: karnadevendra24@gmail.com) so a fresh Master Admin account can be claimed.",
+      "createdAt": "2027-01-01T09:33:08.682Z"
+    },
+    {
+      "id": "aud-da3f400e1ae0de83",
+      "action": "MASTER_ADMIN_CLAIMED",
+      "actorUserId": "usr-25875527339f7a48",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "MASTER_ADMIN",
+      "targetType": "ADMIN",
+      "targetId": "usr-25875527339f7a48",
+      "summary": "Claimed Master Admin account (karnadevendra24@gmail.com).",
+      "createdAt": "2027-01-01T08:59:45.035Z"
+    },
+    {
+      "id": "aud-7ab5c1967b7cc937",
+      "action": "USER_SIGNED_UP",
+      "actorUserId": "usr-25875527339f7a48",
+      "actorEmail": "karnadevendra24@gmail.com",
+      "actorRole": "CUSTOMER",
+      "targetType": "USER",
+      "targetId": "usr-25875527339f7a48",
+      "summary": "New customer account created (karnadevendra24@gmail.com).",
+      "createdAt": "2027-01-01T08:46:24.692Z"
+    },
+    {
+      "id": "aud-2b8248b98d45de7f",
+      "action": "STORE_INITIALIZED",
+      "actorUserId": null,
+      "actorEmail": "system",
+      "actorRole": "SYSTEM",
+      "targetType": "STORE",
+      "targetId": "store",
+      "summary": "Initialized KARN BROTHERS store with preserved catalog cover and live PhonePe UPI QR settings.",
+      "createdAt": "2027-01-01T08:26:02.088Z"
+    }
+  ],
+  "meta": {
+    "version": 1,
+    "seededAt": "2027-01-01T08:26:02.088Z",
+    "orderSequence": 1000
+  }
+}

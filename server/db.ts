@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import type {
   AdminProfile,
@@ -13,14 +14,21 @@ import { DEFAULT_ROLE_PERMISSIONS } from '../src/shared/types.js';
 import { hashPassword, makeId } from './crypto.js';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+
+export const BUNDLED_PUBLIC_MEDIA_DIR = path.join(ROOT_DIR, 'public', 'media');
 
 export const DATA_DIR = process.env.KB_DATA_DIR
   ? path.resolve(process.env.KB_DATA_DIR)
-  : path.join(ROOT_DIR, 'server', 'data');
+  : IS_VERCEL
+    ? path.join(os.tmpdir(), 'karn-brothers-data')
+    : path.join(ROOT_DIR, 'server', 'data');
 
 export const STORAGE_DIR = process.env.KB_STORAGE_DIR
   ? path.resolve(process.env.KB_STORAGE_DIR)
-  : path.join(ROOT_DIR, 'server', 'storage');
+  : IS_VERCEL
+    ? path.join(os.tmpdir(), 'karn-brothers-storage')
+    : path.join(ROOT_DIR, 'server', 'storage');
 
 export const PUBLIC_MEDIA_DIR = path.join(STORAGE_DIR, 'public_media');
 export const PRIVATE_PDFS_DIR = path.join(STORAGE_DIR, 'private_pdfs');
@@ -35,10 +43,17 @@ export function ensureDirectories(): void {
   }
 }
 
+function hasPublicMediaAsset(filename: string): boolean {
+  return (
+    fs.existsSync(path.join(PUBLIC_MEDIA_DIR, filename)) ||
+    fs.existsSync(path.join(BUNDLED_PUBLIC_MEDIA_DIR, filename))
+  );
+}
+
 function createInitialSeed(): DatabaseSchema {
   const now = new Date().toISOString();
-  const hasMathsCover = fs.existsSync(path.join(PUBLIC_MEDIA_DIR, 'cover-1798723751441-zwFhOnJp.jpg'));
-  const hasPhonePeQr = fs.existsSync(path.join(PUBLIC_MEDIA_DIR, 'upi-qr-phonepe.jpg'));
+  const hasMathsCover = hasPublicMediaAsset('cover-1798723751441-zwFhOnJp.jpg');
+  const hasPhonePeQr = hasPublicMediaAsset('upi-qr-phonepe.jpg');
 
   const classes: StoreClass[] = [
     {

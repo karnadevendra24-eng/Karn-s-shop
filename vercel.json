@@ -1,0 +1,15 @@
+{
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "public/media/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/media/(.*)", "destination": "/api/index" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/", "destination": "/admin.html" },
+    { "source": "/admin/(.*)", "destination": "/admin.html" },
+    { "source": "/((?!assets/|media/|src/assets/|api/|admin\\.html).*)", "destination": "/index.html" }
+  ]
+}
