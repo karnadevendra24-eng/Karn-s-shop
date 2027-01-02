@@ -8,14 +8,19 @@ import path from 'path';
 import QRCode from 'qrcode';
 import {
   buildUpiUri,
-  evaluateCouponForProduct,
+  detectCartOverlaps,
+  evaluateCouponForCart,
   extractPublicSettings,
+  getBundlePricingSummary,
   getEffectivePriceInr,
+  getProductEntitledIds,
   hasAdminPermission,
   isUpiPaymentConfigured,
   isValidUpiId,
   isValidUtr,
   normalizeCouponCode,
+  normalizeProductType,
+  roundCurrency,
   slugify,
 } from '../src/shared/pricing.js';
 import {
@@ -24,9 +29,12 @@ import {
   type AdminPermission,
   type AdminProfile,
   type AdminRole,
+  type BundleType,
   type CouponRecord,
   type DatabaseSchema,
   type EntitlementRecord,
+  type IncludedProductSummary,
+  type OrderItemSnapshot,
   type OrderRecord,
   type PaymentSubmissionRecord,
   type ProductRecord,
@@ -145,9 +153,49 @@ function toPublicUser(db: DatabaseSchema, user: UserRecord): PublicUser {
   };
 }
 
-function toPublicProduct(product: ProductRecord): PublicProduct {
+function toPublicProduct(product: ProductRecord, db?: DatabaseSchema): PublicProduct {
+  const productType = normalizeProductType(product);
+  const includedIds =
+    productType === 'BUNDLE' && Array.isArray(product.includedProductIds)
+      ? Array.from(new Set(product.includedProductIds))
+      : [];
+
+  let includedProducts: IncludedProductSummary[] | undefined;
+  let combinedIndividualPriceInr: number | undefined;
+  let savingsInr: number | undefined;
+  let discountPercent: number | undefined;
+
+  if (productType === 'BUNDLE' && db) {
+    const resolved = includedIds
+      .map((id) => db.products.find((p) => p.id === id))
+      .filter((p): p is ProductRecord => Boolean(p));
+    includedProducts = resolved.map((p) => ({
+      id: p.id,
+      title: p.title,
+      classId: p.classId,
+      subjectId: p.subjectId,
+      category: p.category,
+      priceInr: p.priceInr,
+      effectivePriceInr: getEffectivePriceInr(p),
+      coverImageUrl: p.coverImageUrl || '',
+      hasPdfFile: Boolean(p.privatePdfKey),
+      status: p.status,
+    }));
+    const pricing = getBundlePricingSummary(getEffectivePriceInr(product), resolved);
+    combinedIndividualPriceInr = pricing.combinedPriceInr;
+    savingsInr = pricing.savingsInr;
+    discountPercent = pricing.discountPercent;
+  }
+
   return {
     id: product.id,
+    productType,
+    bundleType: productType === 'BUNDLE' ? product.bundleType || 'COMBO' : null,
+    includedProductIds: includedIds,
+    includedProducts,
+    combinedIndividualPriceInr,
+    savingsInr,
+    discountPercent,
     title: product.title,
     slug: product.slug,
     subtitle: product.subtitle,
@@ -169,6 +217,132 @@ function toPublicProduct(product: ProductRecord): PublicProduct {
     isDemoSeed: product.isDemoSeed,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
+  };
+}
+
+function getOwnedProductIdSet(db: DatabaseSchema, userId: string): Set<string> {
+  return new Set(
+    db.entitlements
+      .filter((e) => e.userId === userId && e.active)
+      .map((e) => e.productId)
+  );
+}
+
+function buildOrderEntitledIds(db: DatabaseSchema, order: OrderRecord): string[] {
+  if (Array.isArray(order.entitledProductIds) && order.entitledProductIds.length > 0) {
+    return Array.from(new Set(order.entitledProductIds));
+  }
+  const ids: string[] = [];
+  if (Array.isArray(order.items) && order.items.length > 0) {
+    for (const item of order.items) {
+      if (Array.isArray(item.includedProductIds) && item.includedProductIds.length > 0) {
+        ids.push(...item.includedProductIds);
+      } else {
+        ids.push(item.productId);
+      }
+    }
+  } else {
+    const prod = db.products.find((p) => p.id === order.productId);
+    if (prod) {
+      ids.push(...getProductEntitledIds(prod));
+    } else if (order.productId) {
+      ids.push(order.productId);
+    }
+  }
+  return Array.from(new Set(ids.filter(Boolean)));
+}
+
+function isValidBundleType(raw: unknown): raw is BundleType {
+  return (
+    raw === 'DUO' ||
+    raw === 'TRIO' ||
+    raw === 'COMBO' ||
+    raw === 'COMPLETE_SET' ||
+    raw === 'CUSTOM'
+  );
+}
+
+function sanitizeExistingCoverUrl(raw: unknown): string {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  if (value.startsWith('/media/') && SAFE_MEDIA_FILE_RE.test(path.basename(value))) {
+    return value;
+  }
+  if (value.startsWith('/src/assets/images/')) {
+    return value;
+  }
+  return '';
+}
+
+function buildCartPayload(db: DatabaseSchema, userId: string) {
+  if (!db.carts) db.carts = {};
+  const rawItems = Array.isArray(db.carts[userId]) ? db.carts[userId] : [];
+  const ownedSet = getOwnedProductIdSet(db, userId);
+  const titleById = new Map(db.products.map((p) => [p.id, p.title]));
+
+  const validRecords: Array<{ product: ProductRecord; addedAt: string }> = [];
+  for (const entry of rawItems) {
+    const prod = db.products.find((p) => p.id === entry.productId && p.status === 'PUBLISHED');
+    if (prod && !validRecords.some((v) => v.product.id === prod.id)) {
+      validRecords.push({ product: prod, addedAt: entry.addedAt });
+    }
+  }
+
+  const overlaps = detectCartOverlaps(
+    validRecords.map((v) => v.product),
+    titleById
+  );
+
+  const items = validRecords.map(({ product, addedAt }) => {
+    const pub = toPublicProduct(product, db);
+    const entitledIds = getProductEntitledIds(product);
+    const ownedIncludedIds = entitledIds.filter((id) => ownedSet.has(id));
+    const alreadyOwned = entitledIds.length > 0 && ownedIncludedIds.length === entitledIds.length;
+    const partiallyOwned = ownedIncludedIds.length > 0 && !alreadyOwned;
+    const className = db.classes.find((c) => c.id === product.classId)?.name || 'Academic';
+    return {
+      productId: product.id,
+      quantity: 1 as const,
+      addedAt,
+      product: pub,
+      className,
+      alreadyOwned,
+      partiallyOwned,
+      ownedIncludedIds,
+      ownedIncludedTitles: ownedIncludedIds.map((id) => titleById.get(id) || id),
+    };
+  });
+
+  const subtotalInr = roundCurrency(
+    items.reduce((sum, item) => sum + item.product.effectivePriceInr, 0)
+  );
+  const combinedValueInr = roundCurrency(
+    items.reduce(
+      (sum, item) =>
+        sum +
+        (item.product.productType === 'BUNDLE' &&
+        typeof item.product.combinedIndividualPriceInr === 'number'
+          ? item.product.combinedIndividualPriceInr
+          : item.product.effectivePriceInr),
+      0
+    )
+  );
+  const bundleSavingsInr = roundCurrency(Math.max(0, combinedValueInr - subtotalInr));
+  const totalUniqueBookCount = new Set(
+    validRecords.flatMap((v) => getProductEntitledIds(v.product))
+  ).size;
+  const hasOwnedItems = items.some((i) => i.alreadyOwned);
+  const canCheckout = items.length > 0 && overlaps.length === 0 && !hasOwnedItems;
+
+  return {
+    items,
+    overlaps,
+    subtotalInr,
+    combinedValueInr,
+    bundleSavingsInr,
+    totalUniqueBookCount,
+    hasOwnedItems,
+    canCheckout,
   };
 }
 
@@ -817,15 +991,19 @@ export function createApiApp(): express.Express {
   app.get('/api/store/bootstrap', (req: Request, res: Response) => {
     const ctx = requireUser(req, res);
     if (!ctx) return;
-    const ownedProductIds = ctx.db.entitlements
-      .filter((e) => e.userId === ctx.user.id && e.active)
-      .map((e) => e.productId);
+    const ownedSet = getOwnedProductIdSet(ctx.db, ctx.user.id);
+    const ownedProductIds = Array.from(ownedSet);
+    const products = ctx.db.products
+      .filter((p) => p.status === 'PUBLISHED')
+      .map((p) => toPublicProduct(p, ctx.db));
+    const cartCount = buildCartPayload(ctx.db, ctx.user.id).items.length;
     res.json({
       settings: extractPublicSettings(ctx.db.settings),
       classes: ctx.db.classes.filter((c) => c.enabled).sort((a, b) => a.sortOrder - b.sortOrder),
       subjects: ctx.db.subjects.filter((s) => s.enabled),
-      products: ctx.db.products.filter((p) => p.status === 'PUBLISHED').map(toPublicProduct),
+      products,
       ownedProductIds,
+      cartCount,
     });
   });
 
@@ -835,23 +1013,178 @@ export function createApiApp(): express.Express {
     const productId = paramStr(req.params.productId);
     const prod = ctx.db.products.find((p) => p.id === productId && p.status === 'PUBLISHED');
     if (!prod) {
-      res.status(404).json({ error: 'eBook not found.' });
+      res.status(404).json({ error: 'Product not found.' });
       return;
     }
     const storeClass = ctx.db.classes.find((c) => c.id === prod.classId) || null;
     const subject = prod.subjectId ? ctx.db.subjects.find((s) => s.id === prod.subjectId) || null : null;
-    const owned = ctx.db.entitlements.some((e) => e.userId === ctx.user.id && e.productId === prod.id && e.active);
-    res.json({ product: toPublicProduct(prod), storeClass, subject, owned });
+    const ownedSet = getOwnedProductIdSet(ctx.db, ctx.user.id);
+    const entitledIds = getProductEntitledIds(prod);
+    const ownedIncludedIds = entitledIds.filter((id) => ownedSet.has(id));
+    const owned = entitledIds.length > 0 && ownedIncludedIds.length === entitledIds.length;
+
+    const relatedBundles =
+      normalizeProductType(prod) === 'EBOOK'
+        ? ctx.db.products
+            .filter(
+              (p) =>
+                p.status === 'PUBLISHED' &&
+                normalizeProductType(p) === 'BUNDLE' &&
+                Array.isArray(p.includedProductIds) &&
+                p.includedProductIds.includes(prod.id)
+            )
+            .map((b) => toPublicProduct(b, ctx.db))
+        : [];
+
+    res.json({
+      product: toPublicProduct(prod, ctx.db),
+      storeClass,
+      subject,
+      owned,
+      ownedIncludedIds,
+      relatedBundles,
+    });
+  });
+
+  // --- SHOPPING CART ---
+  app.get('/api/cart', (req: Request, res: Response) => {
+    const ctx = requireUser(req, res);
+    if (!ctx) return;
+    res.json(buildCartPayload(ctx.db, ctx.user.id));
+  });
+
+  app.post('/api/cart/items', async (req: Request, res: Response) => {
+    const ctx = requireUser(req, res);
+    if (!ctx) return;
+    const productId = String(req.body?.productId || '').trim();
+    if (!productId) {
+      res.status(400).json({ error: 'Product ID is required.' });
+      return;
+    }
+
+    const result = await withTransaction((db) => {
+      if (!db.carts) db.carts = {};
+      const prod = db.products.find((p) => p.id === productId && p.status === 'PUBLISHED');
+      if (!prod) {
+        return { status: 404 as const, error: 'This eBook or bundle is not available.' };
+      }
+
+      const ownedSet = getOwnedProductIdSet(db, ctx.user.id);
+      const entitledIds = getProductEntitledIds(prod);
+      if (entitledIds.length > 0 && entitledIds.every((id) => ownedSet.has(id))) {
+        return {
+          status: 409 as const,
+          error:
+            normalizeProductType(prod) === 'BUNDLE'
+              ? 'You already own every eBook included in this bundle in My Library.'
+              : 'You already own this eBook in My Library.',
+        };
+      }
+
+      const existing = Array.isArray(db.carts[ctx.user.id]) ? db.carts[ctx.user.id] : [];
+      if (existing.some((i) => i.productId === productId)) {
+        const cart = buildCartPayload(db, ctx.user.id);
+        return {
+          status: 200 as const,
+          alreadyInCart: true,
+          message: 'This item is already in your cart (quantity is limited to 1 for digital editions).',
+          cart,
+        };
+      }
+
+      db.carts[ctx.user.id] = [
+        ...existing,
+        { productId, quantity: 1, addedAt: new Date().toISOString() },
+      ];
+      const cart = buildCartPayload(db, ctx.user.id);
+      const hasNewOverlap = cart.overlaps.some(
+        (o) => o.sourceProductId === productId || o.conflictingProductId === productId
+      );
+      return {
+        status: 201 as const,
+        alreadyInCart: false,
+        hasOverlap: hasNewOverlap,
+        message: hasNewOverlap
+          ? `Added "${prod.title}" to cart. Overlap detected — please review your cart before checkout.`
+          : `Added "${prod.title}" to your cart.`,
+        cart,
+      };
+    });
+
+    if ('error' in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(result.status).json({
+      alreadyInCart: result.alreadyInCart,
+      hasOverlap: Boolean('hasOverlap' in result && result.hasOverlap),
+      message: result.message,
+      cart: result.cart,
+    });
+  });
+
+  app.delete('/api/cart/items/:productId', async (req: Request, res: Response) => {
+    const ctx = requireUser(req, res);
+    if (!ctx) return;
+    const productId = paramStr(req.params.productId);
+    const cart = await withTransaction((db) => {
+      if (!db.carts) db.carts = {};
+      const existing = Array.isArray(db.carts[ctx.user.id]) ? db.carts[ctx.user.id] : [];
+      db.carts[ctx.user.id] = existing.filter((i) => i.productId !== productId);
+      return buildCartPayload(db, ctx.user.id);
+    });
+    res.json({ cart });
+  });
+
+  app.post('/api/cart/resolve-overlap', async (req: Request, res: Response) => {
+    const ctx = requireUser(req, res);
+    if (!ctx) return;
+    const removeIds = Array.isArray(req.body?.removeProductIds)
+      ? req.body.removeProductIds.map((id: unknown) => String(id || '').trim()).filter(Boolean)
+      : [];
+    if (removeIds.length === 0) {
+      res.status(400).json({ error: 'Specify at least one overlapping item to remove.' });
+      return;
+    }
+    const removeSet = new Set(removeIds);
+    const cart = await withTransaction((db) => {
+      if (!db.carts) db.carts = {};
+      const existing = Array.isArray(db.carts[ctx.user.id]) ? db.carts[ctx.user.id] : [];
+      db.carts[ctx.user.id] = existing.filter((i) => !removeSet.has(i.productId));
+      return buildCartPayload(db, ctx.user.id);
+    });
+    res.json({ cart });
+  });
+
+  app.delete('/api/cart', async (req: Request, res: Response) => {
+    const ctx = requireUser(req, res);
+    if (!ctx) return;
+    const cart = await withTransaction((db) => {
+      if (!db.carts) db.carts = {};
+      db.carts[ctx.user.id] = [];
+      return buildCartPayload(db, ctx.user.id);
+    });
+    res.json({ cart });
   });
 
   app.post('/api/store/coupons/preview', (req: Request, res: Response) => {
     const ctx = requireUser(req, res);
     if (!ctx) return;
-    const productId = String(req.body?.productId || '');
     const code = normalizeCouponCode(String(req.body?.couponCode || ''));
-    const product = ctx.db.products.find((p) => p.id === productId && p.status === 'PUBLISHED');
-    if (!product) {
-      res.status(404).json({ error: 'eBook not found.' });
+    const rawIds: string[] = Array.isArray(req.body?.productIds)
+      ? Array.from(new Set(req.body.productIds.map((x: unknown) => String(x || '').trim()).filter(Boolean)))
+      : req.body?.productId
+        ? [String(req.body.productId).trim()]
+        : [];
+    if (rawIds.length === 0) {
+      res.status(400).json({ error: 'Please select at least one eBook or bundle.' });
+      return;
+    }
+    const products = rawIds
+      .map((id) => ctx.db.products.find((p) => p.id === id && p.status === 'PUBLISHED'))
+      .filter((p): p is ProductRecord => Boolean(p));
+    if (products.length !== rawIds.length) {
+      res.status(404).json({ error: 'One or more selected items are unavailable.' });
       return;
     }
     const coupon = ctx.db.coupons.find((c) => c.code === code);
@@ -862,9 +1195,13 @@ export function createApiApp(): express.Express {
     const usedByUser = ctx.db.couponRedemptions.filter(
       (r) => r.couponId === coupon.id && r.userId === ctx.user.id
     ).length;
-    const evaluation = evaluateCouponForProduct({ coupon, product, customerRedemptionCount: usedByUser });
+    const evaluation = evaluateCouponForCart({
+      coupon,
+      items: products,
+      customerRedemptionCount: usedByUser,
+    });
     if (!evaluation.valid) {
-      res.status(400).json({ error: evaluation.reason || 'Coupon is not valid for this item.' });
+      res.status(400).json({ error: evaluation.reason || 'Coupon is not valid for this order.' });
       return;
     }
     res.json({
@@ -890,7 +1227,12 @@ export function createApiApp(): express.Express {
   app.post('/api/orders', async (req: Request, res: Response) => {
     const ctx = requireUser(req, res);
     if (!ctx) return;
-    const productId = String(req.body?.productId || '');
+    const fromCart = Boolean(req.body?.fromCart);
+    const rawIds: string[] = Array.isArray(req.body?.productIds)
+      ? Array.from(new Set(req.body.productIds.map((x: unknown) => String(x || '').trim()).filter(Boolean)))
+      : req.body?.productId
+        ? [String(req.body.productId).trim()]
+        : [];
     const rawCoupon = req.body?.couponCode ? normalizeCouponCode(String(req.body.couponCode)) : '';
 
     const result = await withTransaction((db) => {
@@ -900,10 +1242,79 @@ export function createApiApp(): express.Express {
           error: 'Payment setup pending. Please check back once UPI details are configured.',
         };
       }
-      const product = db.products.find((p) => p.id === productId && p.status === 'PUBLISHED');
-      if (!product) return { status: 404 as const, error: 'eBook not found.' };
 
-      const subtotalInr = getEffectivePriceInr(product);
+      const targetIds = fromCart
+        ? Array.from(new Set((db.carts?.[ctx.user.id] || []).map((i) => i.productId)))
+        : rawIds;
+
+      if (targetIds.length === 0) {
+        return { status: 400 as const, error: 'Your cart is empty. Add an eBook or bundle before checkout.' };
+      }
+
+      const selectedProducts = targetIds
+        .map((id) => db.products.find((p) => p.id === id && p.status === 'PUBLISHED'))
+        .filter((p): p is ProductRecord => Boolean(p));
+
+      if (selectedProducts.length !== targetIds.length) {
+        return { status: 404 as const, error: 'One or more selected eBooks or bundles are no longer available.' };
+      }
+
+      const titleById = new Map(db.products.map((p) => [p.id, p.title]));
+      const overlaps = detectCartOverlaps(selectedProducts, titleById);
+      if (overlaps.length > 0) {
+        return {
+          status: 409 as const,
+          error: overlaps[0].message,
+          overlaps,
+        };
+      }
+
+      const ownedSet = getOwnedProductIdSet(db, ctx.user.id);
+      const fullyOwned = selectedProducts.find((p) => {
+        const ids = getProductEntitledIds(p);
+        return ids.length > 0 && ids.every((id) => ownedSet.has(id));
+      });
+      if (fullyOwned) {
+        return {
+          status: 409 as const,
+          error: `"${fullyOwned.title}" is already unlocked in your My Library.`,
+        };
+      }
+
+      const orderItems: OrderItemSnapshot[] = selectedProducts.map((p) => {
+        const pType = normalizeProductType(p);
+        const includedIds = getProductEntitledIds(p);
+        const includedProducts =
+          pType === 'BUNDLE'
+            ? includedIds
+                .map((id) => db.products.find((x) => x.id === id))
+                .filter((x): x is ProductRecord => Boolean(x))
+            : [];
+        return {
+          productId: p.id,
+          title: p.title,
+          productType: pType,
+          bundleType: pType === 'BUNDLE' ? p.bundleType || 'COMBO' : null,
+          classId: p.classId,
+          unitPriceInr: getEffectivePriceInr(p),
+          originalCombinedPriceInr:
+            pType === 'BUNDLE'
+              ? getBundlePricingSummary(getEffectivePriceInr(p), includedProducts).combinedPriceInr
+              : undefined,
+          quantity: 1,
+          includedProductIds: includedIds,
+          includedTitles:
+            pType === 'BUNDLE' ? includedIds.map((id) => titleById.get(id) || id) : undefined,
+        };
+      });
+
+      const entitledProductIds = Array.from(
+        new Set(orderItems.flatMap((i) => i.includedProductIds))
+      );
+
+      const subtotalInr = roundCurrency(
+        orderItems.reduce((sum, item) => sum + item.unitPriceInr, 0)
+      );
       let discountInr = 0;
       let couponId: string | null = null;
       let couponCode: string | null = null;
@@ -914,7 +1325,11 @@ export function createApiApp(): express.Express {
         const usedByUser = db.couponRedemptions.filter(
           (r) => r.couponId === coupon.id && r.userId === ctx.user.id
         ).length;
-        const ev = evaluateCouponForProduct({ coupon, product, customerRedemptionCount: usedByUser });
+        const ev = evaluateCouponForCart({
+          coupon,
+          items: selectedProducts,
+          customerRedemptionCount: usedByUser,
+        });
         if (!ev.valid) return { status: 400 as const, error: ev.reason || 'Invalid coupon code.' };
         discountInr = ev.discountInr;
         couponId = coupon.id;
@@ -926,17 +1341,25 @@ export function createApiApp(): express.Express {
       const now = new Date().toISOString();
       db.meta.orderSequence = (db.meta.orderSequence || 1000) + 1;
       const orderRef = `KB-${new Date().getFullYear()}-${db.meta.orderSequence}`;
+      const primaryProduct = selectedProducts[0];
+      const orderTitle =
+        selectedProducts.length === 1
+          ? primaryProduct.title
+          : `${primaryProduct.title} + ${selectedProducts.length - 1} more item${selectedProducts.length - 1 === 1 ? '' : 's'}`;
+
       const order: OrderRecord = {
         id: makeId('ord'),
         orderRef,
         userId: ctx.user.id,
         userEmail: ctx.user.email,
-        productId: product.id,
-        productTitle: product.title,
-        classId: product.classId,
+        productId: primaryProduct.id,
+        productTitle: orderTitle,
+        classId: primaryProduct.classId,
+        items: orderItems,
+        entitledProductIds,
         subtotalInr,
         discountInr,
-        finalAmountInr: Math.max(0, subtotalInr - discountInr),
+        finalAmountInr: roundCurrency(Math.max(0, subtotalInr - discountInr)),
         couponId,
         couponCode,
         status: 'AWAITING_PAYMENT',
@@ -963,12 +1386,27 @@ export function createApiApp(): express.Express {
           createdAt: now,
         });
       }
-      addAudit(db, ctx.user, 'ORDER_CREATED', 'ORDER', order.id, `Created order ${orderRef} for ₹${order.finalAmountInr}.`);
+
+      if (fromCart && db.carts) {
+        db.carts[ctx.user.id] = [];
+      }
+
+      addAudit(
+        db,
+        ctx.user,
+        'ORDER_CREATED',
+        'ORDER',
+        order.id,
+        `Created order ${orderRef} (${orderItems.length} item(s), ${entitledProductIds.length} eBook(s)) for ₹${order.finalAmountInr}.`
+      );
       return { status: 201 as const, order };
     });
 
     if ('error' in result) {
-      res.status(result.status).json({ error: result.error });
+      res.status(result.status).json({
+        error: result.error,
+        ...('overlaps' in result && result.overlaps ? { overlaps: result.overlaps } : {}),
+      });
       return;
     }
     res.status(201).json({ order: result.order });
@@ -987,9 +1425,10 @@ export function createApiApp(): express.Express {
       .filter((s) => s.orderId === order.id)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     const productRec = ctx.db.products.find((p) => p.id === order.productId) || null;
-    const hasEntitlement = ctx.db.entitlements.some(
-      (e) => e.userId === ctx.user.id && e.productId === order.productId && e.active
-    );
+    const entitledIds = buildOrderEntitledIds(ctx.db, order);
+    const ownedSet = getOwnedProductIdSet(ctx.db, ctx.user.id);
+    const hasEntitlement =
+      entitledIds.length > 0 && entitledIds.every((id) => ownedSet.has(id));
     const paymentConfigured = isUpiPaymentConfigured(ctx.db.settings);
     const upiUri = paymentConfigured
       ? buildUpiUri({
@@ -1013,7 +1452,7 @@ export function createApiApp(): express.Express {
     res.json({
       order,
       submissions,
-      product: productRec ? toPublicProduct(productRec) : null,
+      product: productRec ? toPublicProduct(productRec, ctx.db) : null,
       hasEntitlement,
       paymentConfig: {
         paymentConfigured,
@@ -1073,7 +1512,7 @@ export function createApiApp(): express.Express {
           amountInr: order.finalAmountInr,
           utr,
           payerNote,
-          proofImageUrl: req.file ? `/api/payments/${''}${encodeURIComponent(req.file.filename)}` : null,
+          proofImageUrl: null,
           proofOriginalName: req.file ? sanitizeFilename(req.file.originalname) : null,
           status: 'PENDING_VERIFICATION',
           decisionNote: null,
@@ -1084,7 +1523,6 @@ export function createApiApp(): express.Express {
         };
         if (req.file) {
           sub.proofImageUrl = `/api/payments/${sub.id}/proof`;
-          // Store actual filename inside proofOriginalName if needed; resolve via dedicated lookup map:
           (sub as PaymentSubmissionRecord & { proofFileKey?: string }).proofFileKey = req.file.filename;
         }
         db.paymentSubmissions.unshift(sub);
@@ -1108,15 +1546,18 @@ export function createApiApp(): express.Express {
   app.get('/api/library', (req: Request, res: Response) => {
     const ctx = requireUser(req, res);
     if (!ctx) return;
+    const seenProductIds = new Set<string>();
     const items = ctx.db.entitlements
       .filter((e) => e.userId === ctx.user.id && e.active)
       .map((entitlement) => {
+        if (seenProductIds.has(entitlement.productId)) return null;
         const product = ctx.db.products.find((p) => p.id === entitlement.productId);
-        if (!product) return null;
+        if (!product || normalizeProductType(product) === 'BUNDLE') return null;
+        seenProductIds.add(product.id);
         const logs = ctx.db.downloadLogs.filter((l) => l.entitlementId === entitlement.id);
         return {
           entitlement,
-          product: toPublicProduct(product),
+          product: toPublicProduct(product, ctx.db),
           downloadCount: logs.length,
           lastDownloadedAt: logs[0]?.createdAt || null,
         };
@@ -1188,12 +1629,26 @@ export function createApiApp(): express.Express {
       };
     });
 
+    const bundleProducts = db.products.filter((p) => normalizeProductType(p) === 'BUNDLE');
+    const bundleOrders = db.orders.filter((o) => {
+      if (Array.isArray(o.items) && o.items.some((i) => i.productType === 'BUNDLE')) return true;
+      const p = db.products.find((x) => x.id === o.productId);
+      return p ? normalizeProductType(p) === 'BUNDLE' : false;
+    });
+
     res.json({
       metrics: {
         totalOrders: db.orders.length,
         paidOrdersCount: paidOrders.length,
         pendingVerificationCount: pendingSubmissions.length,
-        publishedProductsCount: db.products.filter((p) => p.status === 'PUBLISHED').length,
+        publishedProductsCount: db.products.filter(
+          (p) => p.status === 'PUBLISHED' && normalizeProductType(p) === 'EBOOK'
+        ).length,
+        publishedBundlesCount: bundleProducts.filter((p) => p.status === 'PUBLISHED').length,
+        bundleOrdersCount: bundleOrders.length,
+        bundleRevenueInr: bundleOrders
+          .filter((o) => o.status === 'PAID')
+          .reduce((sum, o) => sum + o.finalAmountInr, 0),
         totalCustomersCount: db.users.filter((u) => !getActiveAdminProfile(db, u.id)).length,
         confirmedRevenueInr: paidOrders.reduce((sum, o) => sum + o.finalAmountInr, 0),
         pendingAmountNotRevenueInr: pendingSubmissions.reduce((sum, s) => sum + s.amountInr, 0),
@@ -1210,16 +1665,31 @@ export function createApiApp(): express.Express {
     const ctx = requireAdmin(req, res, 'MANAGE_PRODUCTS');
     if (!ctx) return;
     const { db } = ctx;
-    const products = db.products.map((p) => {
-      const ordersCount = db.orders.filter((o) => o.productId === p.id).length;
-      const entitlementsCount = db.entitlements.filter((e) => e.productId === p.id).length;
-      return {
-        ...toPublicProduct(p),
-        ordersCount,
-        entitlementsCount,
-        canDelete: ordersCount === 0 && entitlementsCount === 0,
-      };
-    });
+    const products = db.products
+      .filter((p) => normalizeProductType(p) === 'EBOOK')
+      .map((p) => {
+        const ordersCount = db.orders.filter(
+          (o) =>
+            o.productId === p.id ||
+            (Array.isArray(o.items) && o.items.some((i) => i.productId === p.id)) ||
+            (Array.isArray(o.entitledProductIds) && o.entitledProductIds.includes(p.id))
+        ).length;
+        const entitlementsCount = db.entitlements.filter((e) => e.productId === p.id).length;
+        const usedInBundles = db.products.filter(
+          (b) =>
+            normalizeProductType(b) === 'BUNDLE' &&
+            Array.isArray(b.includedProductIds) &&
+            b.includedProductIds.includes(p.id)
+        );
+        return {
+          ...toPublicProduct(p, db),
+          ordersCount,
+          entitlementsCount,
+          bundleCount: usedInBundles.length,
+          usedInBundleTitles: usedInBundles.map((b) => b.title),
+          canDelete: ordersCount === 0 && entitlementsCount === 0 && usedInBundles.length === 0,
+        };
+      });
     const { orphanMedia, orphanPdfs } = listOrphanFiles(db);
     res.json({
       products,
@@ -1245,6 +1715,9 @@ export function createApiApp(): express.Express {
       const now = new Date().toISOString();
       const prod: ProductRecord = {
         id: makeId('prd'),
+        productType: 'EBOOK',
+        bundleType: null,
+        includedProductIds: [],
         title: title.slice(0, 180),
         slug: slugify(title) || makeId('book'),
         subtitle: String(req.body?.subtitle || '').trim().slice(0, 240),
@@ -1271,7 +1744,7 @@ export function createApiApp(): express.Express {
       };
       db.products.unshift(prod);
       addAudit(db, ctx.user, 'PRODUCT_CREATED', 'PRODUCT', prod.id, `Created eBook "${prod.title}".`);
-      return toPublicProduct(prod);
+      return toPublicProduct(prod, db);
     });
 
     res.status(201).json({ product: created });
@@ -1305,7 +1778,7 @@ export function createApiApp(): express.Express {
       }
       prod.updatedAt = new Date().toISOString();
       addAudit(db, ctx.user, 'PRODUCT_UPDATED', 'PRODUCT', prod.id, `Updated eBook "${prod.title}" (${prod.status}).`);
-      return toPublicProduct(prod);
+      return toPublicProduct(prod, db);
     });
     if (!updated) {
       res.status(404).json({ error: 'eBook not found.' });
@@ -1338,11 +1811,11 @@ export function createApiApp(): express.Express {
         const oldUrl = prod.coverImageUrl;
         prod.coverImageUrl = `/media/${req.file!.filename}`;
         prod.updatedAt = new Date().toISOString();
-        if (oldUrl && oldUrl.startsWith('/media/')) {
+        if (oldUrl && oldUrl.startsWith('/media/') && !db.products.some((other) => other.id !== prod.id && other.coverImageUrl === oldUrl)) {
           safeUnlink(PUBLIC_MEDIA_DIR, path.basename(oldUrl));
         }
         addAudit(db, ctx.user, 'PRODUCT_COVER_UPLOADED', 'PRODUCT', prod.id, `Uploaded cover for "${prod.title}".`);
-        return toPublicProduct(prod);
+        return toPublicProduct(prod, db);
       });
       if (!updated) {
         safeUnlink(PUBLIC_MEDIA_DIR, req.file.filename);
@@ -1363,11 +1836,11 @@ export function createApiApp(): express.Express {
       const oldUrl = prod.coverImageUrl;
       prod.coverImageUrl = '';
       prod.updatedAt = new Date().toISOString();
-      if (oldUrl && oldUrl.startsWith('/media/')) {
+      if (oldUrl && oldUrl.startsWith('/media/') && !db.products.some((other) => other.id !== prod.id && other.coverImageUrl === oldUrl)) {
         safeUnlink(PUBLIC_MEDIA_DIR, path.basename(oldUrl));
       }
       addAudit(db, ctx.user, 'PRODUCT_COVER_REMOVED', 'PRODUCT', prod.id, `Removed cover for "${prod.title}".`);
-      return toPublicProduct(prod);
+      return toPublicProduct(prod, db);
     });
     if (!updated) {
       res.status(404).json({ error: 'eBook not found.' });
@@ -1406,7 +1879,7 @@ export function createApiApp(): express.Express {
           safeUnlink(PRIVATE_PDFS_DIR, oldPdf);
         }
         addAudit(db, ctx.user, 'PRODUCT_PDF_UPLOADED', 'PRODUCT', prod.id, `Uploaded PDF for "${prod.title}".`);
-        return toPublicProduct(prod);
+        return toPublicProduct(prod, db);
       });
       if (!updated) {
         safeUnlink(PRIVATE_PDFS_DIR, req.file.filename);
@@ -1427,7 +1900,7 @@ export function createApiApp(): express.Express {
       prod.status = 'ARCHIVED';
       prod.updatedAt = new Date().toISOString();
       addAudit(db, ctx.user, 'PRODUCT_ARCHIVED', 'PRODUCT', prod.id, `Archived eBook "${prod.title}".`);
-      return toPublicProduct(prod);
+      return toPublicProduct(prod, db);
     });
     if (!updated) {
       res.status(404).json({ error: 'eBook not found.' });
@@ -1442,25 +1915,346 @@ export function createApiApp(): express.Express {
     const productId = paramStr(req.params.productId);
     const result = await withTransaction((db) => {
       const prod = db.products.find((p) => p.id === productId);
-      if (!prod) return { status: 404 as const, error: 'eBook not found.' };
-      const hasOrders = db.orders.some((o) => o.productId === prod.id);
+      if (!prod) return { status: 404 as const, error: 'Product not found.' };
+      const hasOrders = db.orders.some(
+        (o) =>
+          o.productId === prod.id ||
+          (Array.isArray(o.items) && o.items.some((i) => i.productId === prod.id)) ||
+          (Array.isArray(o.entitledProductIds) && o.entitledProductIds.includes(prod.id))
+      );
       const hasEnts = db.entitlements.some((e) => e.productId === prod.id);
+      const isBundle = normalizeProductType(prod) === 'BUNDLE';
+      const usedInBundle = !isBundle
+        ? db.products.find(
+            (b) =>
+              normalizeProductType(b) === 'BUNDLE' &&
+              Array.isArray(b.includedProductIds) &&
+              b.includedProductIds.includes(prod.id)
+          )
+        : undefined;
+      if (usedInBundle) {
+        return {
+          status: 409 as const,
+          error: `This eBook is included in bundle "${usedInBundle.title}". Remove it from the bundle or archive it instead.`,
+        };
+      }
       if (hasOrders || hasEnts) {
         return {
           status: 409 as const,
-          error: 'Cannot delete an eBook that has orders or customer entitlements. Archive it instead.',
+          error: 'Cannot delete a product that has orders or customer entitlements. Archive it instead.',
         };
       }
       db.products = db.products.filter((p) => p.id !== prod.id);
-      if (prod.coverImageUrl?.startsWith('/media/')) {
+      const coverStillUsed =
+        prod.coverImageUrl?.startsWith('/media/') &&
+        db.products.some((other) => other.coverImageUrl === prod.coverImageUrl);
+      if (prod.coverImageUrl?.startsWith('/media/') && !coverStillUsed) {
         safeUnlink(PUBLIC_MEDIA_DIR, path.basename(prod.coverImageUrl));
       }
-      if (prod.privatePdfKey) {
+      if (!isBundle && prod.privatePdfKey) {
         safeUnlink(PRIVATE_PDFS_DIR, prod.privatePdfKey);
       }
-      addAudit(db, ctx.user, 'PRODUCT_DELETED', 'PRODUCT', prod.id, `Deleted eBook "${prod.title}".`);
+      addAudit(
+        db,
+        ctx.user,
+        isBundle ? 'BUNDLE_DELETED' : 'PRODUCT_DELETED',
+        isBundle ? 'BUNDLE' : 'PRODUCT',
+        prod.id,
+        `Deleted ${isBundle ? 'bundle' : 'eBook'} "${prod.title}".`
+      );
       return { status: 200 as const, deletedId: prod.id };
     });
+    if ('error' in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ deletedId: result.deletedId });
+  });
+
+  // --- ADMIN COMBOS & BUNDLES ---
+  app.get('/api/admin/bundles', (req: Request, res: Response) => {
+    const ctx = requireAdmin(req, res, 'MANAGE_PRODUCTS');
+    if (!ctx) return;
+    const { db } = ctx;
+    const ebooks = db.products
+      .filter((p) => normalizeProductType(p) === 'EBOOK' && p.status !== 'ARCHIVED')
+      .map((p) => toPublicProduct(p, db));
+
+    const bundles = db.products
+      .filter((p) => normalizeProductType(p) === 'BUNDLE')
+      .map((b) => {
+        const matchingOrders = db.orders.filter(
+          (o) =>
+            o.productId === b.id ||
+            (Array.isArray(o.items) && o.items.some((i) => i.productId === b.id))
+        );
+        const paidOrders = matchingOrders.filter((o) => o.status === 'PAID');
+        const revenueInr = roundCurrency(
+          paidOrders.reduce((sum, o) => {
+            if (Array.isArray(o.items)) {
+              const item = o.items.find((i) => i.productId === b.id);
+              return sum + (item ? item.unitPriceInr : 0);
+            }
+            return sum + o.finalAmountInr;
+          }, 0)
+        );
+        const pendingOrdersCount = matchingOrders.filter(
+          (o) => o.status === 'PENDING_VERIFICATION'
+        ).length;
+        return {
+          ...toPublicProduct(b, db),
+          ordersCount: matchingOrders.length,
+          paidOrdersCount: paidOrders.length,
+          pendingOrdersCount,
+          revenueInr,
+          canDelete: matchingOrders.length === 0,
+        };
+      });
+
+    const summary = {
+      totalBundles: bundles.length,
+      publishedBundles: bundles.filter((b) => b.status === 'PUBLISHED').length,
+      totalBundleOrders: bundles.reduce((s, b) => s + b.ordersCount, 0),
+      totalBundleRevenueInr: roundCurrency(bundles.reduce((s, b) => s + b.revenueInr, 0)),
+    };
+
+    res.json({
+      bundles,
+      ebooks,
+      classes: db.classes.sort((a, b) => a.sortOrder - b.sortOrder),
+      summary,
+    });
+  });
+
+  app.post('/api/admin/bundles', async (req: Request, res: Response) => {
+    const ctx = requireAdmin(req, res, 'MANAGE_PRODUCTS');
+    if (!ctx) return;
+
+    const title = String(req.body?.title || '').trim();
+    if (!title) {
+      res.status(400).json({ error: 'Bundle name is required.' });
+      return;
+    }
+    const bundleType: BundleType = isValidBundleType(req.body?.bundleType)
+      ? req.body.bundleType
+      : 'COMBO';
+    const rawIncluded: string[] = Array.isArray(req.body?.includedProductIds)
+      ? Array.from(new Set(req.body.includedProductIds.map((x: unknown) => String(x || '').trim()).filter(Boolean)))
+      : [];
+    const priceInr = Number(req.body?.priceInr);
+    if (!Number.isFinite(priceInr) || priceInr < 0) {
+      res.status(400).json({ error: 'Please enter a valid bundle selling price.' });
+      return;
+    }
+    const statusRaw = String(req.body?.status || 'DRAFT');
+    const status: ProductStatus =
+      statusRaw === 'PUBLISHED' || statusRaw === 'ARCHIVED' ? statusRaw : 'DRAFT';
+
+    const result = await withTransaction((db) => {
+      const includedBooks = rawIncluded
+        .map((id) => db.products.find((p) => p.id === id && normalizeProductType(p) === 'EBOOK'))
+        .filter((p): p is ProductRecord => Boolean(p));
+
+      if (includedBooks.length !== rawIncluded.length || includedBooks.length < 2) {
+        return {
+          status: 400 as const,
+          error: 'Select at least 2 valid individual eBooks to include in a bundle.',
+        };
+      }
+      if (bundleType === 'DUO' && includedBooks.length !== 2) {
+        return { status: 400 as const, error: 'A Duo Pack must include exactly 2 individual eBooks.' };
+      }
+      if (bundleType === 'TRIO' && includedBooks.length !== 3) {
+        return { status: 400 as const, error: 'A Trio Pack must include exactly 3 individual eBooks.' };
+      }
+
+      const now = new Date().toISOString();
+      const chosenCover = sanitizeExistingCoverUrl(req.body?.coverImageUrl);
+      const bundlePricing = getBundlePricingSummary(priceInr, includedBooks);
+      const highlights = Array.isArray(req.body?.highlights) && req.body.highlights.length > 0
+        ? req.body.highlights.map((h: unknown) => String(h || '').trim()).filter(Boolean)
+        : includedBooks.map((b) => `Includes: ${b.title}`);
+
+      const prod: ProductRecord = {
+        id: makeId('bnd'),
+        productType: 'BUNDLE',
+        bundleType,
+        includedProductIds: includedBooks.map((b) => b.id),
+        title: title.slice(0, 180),
+        slug: slugify(title) || makeId('bundle'),
+        subtitle:
+          String(req.body?.subtitle || '').trim().slice(0, 240) ||
+          `${includedBooks.length} eBooks · Save ₹${Math.round(bundlePricing.savingsInr)}`,
+        classId: String(req.body?.classId || includedBooks[0].classId || db.classes[0]?.id || 'class-9'),
+        subjectId: null,
+        category: String(req.body?.category || 'Combo Bundle').trim().slice(0, 80),
+        description: String(req.body?.description || '').trim().slice(0, 4000),
+        highlights,
+        pageCount: null,
+        language: String(req.body?.language || 'English').trim().slice(0, 40),
+        priceInr: roundCurrency(bundlePricing.sellingPriceInr),
+        salePriceInr: null,
+        status,
+        coverImageUrl: chosenCover,
+        privatePdfKey: null,
+        pdfOriginalName: null,
+        pdfSizeBytes: null,
+        isDemoSeed: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.products.unshift(prod);
+      addAudit(
+        db,
+        ctx.user,
+        'BUNDLE_CREATED',
+        'BUNDLE',
+        prod.id,
+        `Created ${bundleType} bundle "${prod.title}" (${includedBooks.length} eBooks, ₹${prod.priceInr}).`
+      );
+      return { status: 201 as const, bundle: toPublicProduct(prod, db) };
+    });
+
+    if ('error' in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json({ bundle: result.bundle });
+  });
+
+  app.patch('/api/admin/bundles/:bundleId', async (req: Request, res: Response) => {
+    const ctx = requireAdmin(req, res, 'MANAGE_PRODUCTS');
+    if (!ctx) return;
+    const bundleId = paramStr(req.params.bundleId);
+
+    const result = await withTransaction((db) => {
+      const bundle = db.products.find(
+        (p) => p.id === bundleId && normalizeProductType(p) === 'BUNDLE'
+      );
+      if (!bundle) return { status: 404 as const, error: 'Bundle not found.' };
+
+      const nextType: BundleType = isValidBundleType(req.body?.bundleType)
+        ? req.body.bundleType
+        : bundle.bundleType || 'COMBO';
+
+      let nextIncludedIds = Array.isArray(bundle.includedProductIds)
+        ? [...bundle.includedProductIds]
+        : [];
+      if (Array.isArray(req.body?.includedProductIds)) {
+        const rawIncluded: string[] = Array.from(
+          new Set(req.body.includedProductIds.map((x: unknown) => String(x || '').trim()).filter(Boolean))
+        );
+        const validBooks = rawIncluded
+          .map((id) => db.products.find((p) => p.id === id && normalizeProductType(p) === 'EBOOK'))
+          .filter((p): p is ProductRecord => Boolean(p));
+        if (validBooks.length !== rawIncluded.length || validBooks.length < 2) {
+          return {
+            status: 400 as const,
+            error: 'Select at least 2 valid individual eBooks for this bundle.',
+          };
+        }
+        nextIncludedIds = validBooks.map((b) => b.id);
+      }
+
+      if (nextType === 'DUO' && nextIncludedIds.length !== 2) {
+        return { status: 400 as const, error: 'A Duo Pack must include exactly 2 individual eBooks.' };
+      }
+      if (nextType === 'TRIO' && nextIncludedIds.length !== 3) {
+        return { status: 400 as const, error: 'A Trio Pack must include exactly 3 individual eBooks.' };
+      }
+
+      if (typeof req.body?.title === 'string' && req.body.title.trim()) {
+        bundle.title = req.body.title.trim().slice(0, 180);
+      }
+      if (typeof req.body?.subtitle === 'string') {
+        bundle.subtitle = req.body.subtitle.trim().slice(0, 240);
+      }
+      if (typeof req.body?.classId === 'string' && req.body.classId.trim()) {
+        bundle.classId = req.body.classId.trim();
+      }
+      if (typeof req.body?.description === 'string') {
+        bundle.description = req.body.description.trim().slice(0, 4000);
+      }
+      if (req.body?.priceInr !== undefined) {
+        const pVal = Number(req.body.priceInr);
+        if (!Number.isFinite(pVal) || pVal < 0) {
+          return { status: 400 as const, error: 'Invalid bundle selling price.' };
+        }
+        bundle.priceInr = roundCurrency(pVal);
+        bundle.salePriceInr = null;
+      }
+      if (req.body?.coverImageUrl !== undefined) {
+        const sanitized = sanitizeExistingCoverUrl(req.body.coverImageUrl);
+        bundle.coverImageUrl = sanitized;
+      }
+      if (req.body?.status === 'DRAFT' || req.body?.status === 'PUBLISHED' || req.body?.status === 'ARCHIVED') {
+        bundle.status = req.body.status;
+      }
+      if (Array.isArray(req.body?.highlights)) {
+        bundle.highlights = req.body.highlights.map((h: unknown) => String(h || '').trim()).filter(Boolean);
+      }
+      bundle.bundleType = nextType;
+      bundle.includedProductIds = nextIncludedIds;
+      bundle.updatedAt = new Date().toISOString();
+
+      addAudit(
+        db,
+        ctx.user,
+        'BUNDLE_UPDATED',
+        'BUNDLE',
+        bundle.id,
+        `Updated bundle "${bundle.title}" (${bundle.status}, ₹${bundle.priceInr}).`
+      );
+      return { status: 200 as const, bundle: toPublicProduct(bundle, db) };
+    });
+
+    if ('error' in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ bundle: result.bundle });
+  });
+
+  app.delete('/api/admin/bundles/:bundleId', async (req: Request, res: Response) => {
+    const ctx = requireAdmin(req, res, 'MANAGE_PRODUCTS');
+    if (!ctx) return;
+    const bundleId = paramStr(req.params.bundleId);
+
+    const result = await withTransaction((db) => {
+      const bundle = db.products.find(
+        (p) => p.id === bundleId && normalizeProductType(p) === 'BUNDLE'
+      );
+      if (!bundle) return { status: 404 as const, error: 'Bundle not found.' };
+      const hasOrders = db.orders.some(
+        (o) =>
+          o.productId === bundle.id ||
+          (Array.isArray(o.items) && o.items.some((i) => i.productId === bundle.id))
+      );
+      if (hasOrders) {
+        return {
+          status: 409 as const,
+          error: 'Cannot delete a bundle that has existing customer orders. Unpublish or archive it instead.',
+        };
+      }
+      db.products = db.products.filter((p) => p.id !== bundle.id);
+      // Only remove bundle cover file if no other product (especially original individual eBooks) shares it!
+      const coverStillUsed =
+        bundle.coverImageUrl?.startsWith('/media/') &&
+        db.products.some((other) => other.coverImageUrl === bundle.coverImageUrl);
+      if (bundle.coverImageUrl?.startsWith('/media/') && !coverStillUsed) {
+        safeUnlink(PUBLIC_MEDIA_DIR, path.basename(bundle.coverImageUrl));
+      }
+      addAudit(
+        db,
+        ctx.user,
+        'BUNDLE_DELETED',
+        'BUNDLE',
+        bundle.id,
+        `Deleted bundle "${bundle.title}". Original individual eBooks preserved.`
+      );
+      return { status: 200 as const, deletedId: bundle.id };
+    });
+
     if ('error' in result) {
       res.status(result.status).json({ error: result.error });
       return;
@@ -1722,9 +2516,18 @@ export function createApiApp(): express.Express {
   app.get('/api/admin/payments', (req: Request, res: Response) => {
     const ctx = requireAdmin(req, res, 'VERIFY_PAYMENTS');
     if (!ctx) return;
-    const sorted = [...ctx.db.paymentSubmissions].sort(
-      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
-    );
+    const titleById = new Map(ctx.db.products.map((p) => [p.id, p.title]));
+    const sorted = [...ctx.db.paymentSubmissions]
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .map((s) => {
+        const order = ctx.db.orders.find((o) => o.id === s.orderId);
+        const entitledIds = order ? buildOrderEntitledIds(ctx.db, order) : [s.productId];
+        return {
+          ...s,
+          orderItems: order?.items || [],
+          entitledTitles: entitledIds.map((id) => titleById.get(id) || id),
+        };
+      });
     res.json({ submissions: sorted });
   });
 
@@ -1738,6 +2541,18 @@ export function createApiApp(): express.Express {
     const result = await withTransaction((db) => {
       const sub = db.paymentSubmissions.find((s) => s.id === submissionId);
       if (!sub) return { status: 404 as const, error: 'Payment submission not found.' };
+      if (sub.status !== 'PENDING_VERIFICATION') {
+        return {
+          status: 409 as const,
+          error: `This payment submission has already been ${sub.status.toLowerCase()}.`,
+        };
+      }
+
+      const order = db.orders.find((o) => o.id === sub.orderId);
+      if (order && order.status === 'PAID' && decision === 'APPROVED') {
+        return { status: 409 as const, error: 'This order has already been verified and paid.' };
+      }
+
       const now = new Date().toISOString();
       sub.status = decision;
       sub.decisionNote = note || null;
@@ -1745,31 +2560,37 @@ export function createApiApp(): express.Express {
       sub.reviewedByEmail = ctx.user.email;
       sub.reviewedAt = now;
 
-      const order = db.orders.find((o) => o.id === sub.orderId);
+      let unlockedCount = 0;
       if (order) {
         order.status = decision === 'APPROVED' ? 'PAID' : 'REJECTED';
         order.adminNote = note || null;
         order.paidAt = decision === 'APPROVED' ? now : null;
         order.updatedAt = now;
         if (decision === 'APPROVED') {
-          const existing = db.entitlements.find(
-            (e) => e.userId === order.userId && e.productId === order.productId && e.active
-          );
-          if (!existing) {
-            const ent: EntitlementRecord = {
-              id: makeId('ent'),
-              userId: order.userId,
-              productId: order.productId,
-              orderId: order.id,
-              orderRef: order.orderRef,
-              active: true,
-              source: 'PURCHASE',
-              grantedByUserId: ctx.user.id,
-              revokedReason: null,
-              grantedAt: now,
-              updatedAt: now,
-            };
-            db.entitlements.push(ent);
+          const entitledIds = buildOrderEntitledIds(db, order);
+          for (const targetProductId of entitledIds) {
+            const targetProd = db.products.find((p) => p.id === targetProductId);
+            if (targetProd && normalizeProductType(targetProd) === 'BUNDLE') continue;
+            const existing = db.entitlements.find(
+              (e) => e.userId === order.userId && e.productId === targetProductId && e.active
+            );
+            if (!existing) {
+              const ent: EntitlementRecord = {
+                id: makeId('ent'),
+                userId: order.userId,
+                productId: targetProductId,
+                orderId: order.id,
+                orderRef: order.orderRef,
+                active: true,
+                source: 'PURCHASE',
+                grantedByUserId: ctx.user.id,
+                revokedReason: null,
+                grantedAt: now,
+                updatedAt: now,
+              };
+              db.entitlements.push(ent);
+              unlockedCount += 1;
+            }
           }
         }
       }
@@ -1779,15 +2600,19 @@ export function createApiApp(): express.Express {
         decision === 'APPROVED' ? 'PAYMENT_APPROVED' : 'PAYMENT_REJECTED',
         'PAYMENT',
         sub.id,
-        `${decision === 'APPROVED' ? 'Approved' : 'Rejected'} ${sub.orderRef} (UTR ${sub.utr}).`
+        `${decision === 'APPROVED' ? `Approved ${sub.orderRef} (unlocked ${unlockedCount} eBook(s))` : `Rejected ${sub.orderRef}`} (UTR ${sub.utr}).`
       );
-      return { status: 200 as const, submission: sub, order };
+      return { status: 200 as const, submission: sub, order, unlockedCount };
     });
     if ('error' in result) {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    res.json({ submission: result.submission, order: result.order });
+    res.json({
+      submission: result.submission,
+      order: result.order,
+      unlockedCount: result.unlockedCount,
+    });
   });
 
   // --- ADMIN CUSTOMERS & ADMINS ---

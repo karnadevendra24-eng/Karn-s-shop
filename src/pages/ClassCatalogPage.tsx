@@ -4,13 +4,16 @@ import { CustomerLayout } from '../components/Layout';
 import { BookCover } from '../components/BookCover';
 import { apiFetch } from '../lib/api';
 import { Link, useRouter } from '../lib/router';
-import { formatInr } from '../shared/pricing';
+import { formatBundleTypeLabel, formatInr } from '../shared/pricing';
 import type { StoreBootstrapPayload } from './StoreHomePage';
+
+type CatalogTypeFilter = 'ALL' | 'EBOOK' | 'BUNDLE';
 
 export function ClassCatalogPage({ classId }: { classId: string }) {
   const { navigate } = useRouter();
   const [data, setData] = useState<StoreBootstrapPayload | null>(null);
   const [subjectId, setSubjectId] = useState<string>('ALL');
+  const [typeFilter, setTypeFilter] = useState<CatalogTypeFilter>('ALL');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -45,8 +48,17 @@ export function ClassCatalogPage({ classId }: { classId: string }) {
   const currentClass = data?.classes.find((c) => c.id === classId || c.slug === classId);
   const subjects = (data?.subjects || []).filter((s) => currentClass && s.classId === currentClass.id);
 
-  const filtered = (data?.products || []).filter((p) => {
+  const classProducts = (data?.products || []).filter((p) => {
     if (currentClass && p.classId !== currentClass.id) return false;
+    return true;
+  });
+
+  const ebookCount = classProducts.filter((p) => p.productType !== 'BUNDLE').length;
+  const bundleCount = classProducts.filter((p) => p.productType === 'BUNDLE').length;
+
+  const filtered = classProducts.filter((p) => {
+    if (typeFilter === 'EBOOK' && p.productType === 'BUNDLE') return false;
+    if (typeFilter === 'BUNDLE' && p.productType !== 'BUNDLE') return false;
     if (subjectId !== 'ALL' && p.subjectId !== subjectId) return false;
     if (query.trim()) {
       const q = query.trim().toLowerCase();
@@ -54,7 +66,8 @@ export function ClassCatalogPage({ classId }: { classId: string }) {
         p.title.toLowerCase().includes(q) ||
         (p.subtitle || '').toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q)
+        p.description.toLowerCase().includes(q) ||
+        (p.includedProducts || []).some((inc) => inc.title.toLowerCase().includes(q))
       );
     }
     return true;
@@ -128,6 +141,32 @@ export function ClassCatalogPage({ classId }: { classId: string }) {
           )}
         </div>
 
+        {/* Filter Tabs: All / Individual eBooks / Bundles */}
+        {!loading && bundleCount > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-6 border-b border-[#27272A] text-xs font-medium">
+            {(
+              [
+                { key: 'ALL', label: `All (${classProducts.length})` },
+                { key: 'EBOOK', label: `Individual eBooks (${ebookCount})` },
+                { key: 'BUNDLE', label: `Combos & Bundles (${bundleCount})` },
+              ] as Array<{ key: CatalogTypeFilter; label: string }>
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setTypeFilter(item.key)}
+                className={`-mb-px border-b-2 pb-3 transition-colors ${
+                  typeFilter === item.key
+                    ? 'border-[#C9A44C] text-[#E2C87B]'
+                    : 'border-transparent text-[#A19E95] hover:text-[#F5F3EE]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {loading ? (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
@@ -136,17 +175,27 @@ export function ClassCatalogPage({ classId }: { classId: string }) {
           </div>
         ) : filtered.length === 0 ? (
           <div className="mt-6 border border-[#27272A] bg-[#121214] p-12 text-center">
-            <p className="font-display text-xl text-[#F5F3EE]">No published eBooks found</p>
+            <p className="font-display text-xl text-[#F5F3EE]">No published items found</p>
             <p className="mt-2 text-sm text-[#A19E95]">
-              Try selecting another class or clearing your search filter.
+              Try selecting another class, filter tab, or clearing your search filter.
             </p>
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 sm:mt-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">
             {filtered.map((product) => {
-              const owned = data?.ownedProductIds.includes(product.id);
-              const isOnSale =
-                product.salePriceInr !== null && product.salePriceInr < product.priceInr;
+              const isBundle = product.productType === 'BUNDLE';
+              const owned = isBundle
+                ? (product.includedProductIds || []).length > 0 &&
+                  (product.includedProductIds || []).every((id) =>
+                    data?.ownedProductIds.includes(id)
+                  )
+                : data?.ownedProductIds.includes(product.id);
+              const comparePrice = isBundle
+                ? (product.combinedIndividualPriceInr ?? product.priceInr)
+                : product.priceInr;
+              const isOnSale = isBundle
+                ? comparePrice > product.effectivePriceInr
+                : product.salePriceInr !== null && product.salePriceInr < product.priceInr;
               return (
                 <Link
                   key={product.id}
@@ -156,12 +205,17 @@ export function ClassCatalogPage({ classId }: { classId: string }) {
                   <BookCover
                     title={product.title}
                     subtitle={product.subtitle}
-                    category={product.category}
+                    category={isBundle ? formatBundleTypeLabel(product.bundleType) : product.category}
                     classNameLabel={(currentClass?.name || '').toUpperCase()}
                     imageUrl={product.coverImageUrl}
                   />
                   <div className="mt-2.5 flex flex-1 flex-col items-center px-1 sm:mt-3">
-                    <h2 className="line-clamp-3 text-[13px] leading-snug font-medium text-[#F5F3EE] transition-colors group-hover:text-[#E2C87B] sm:text-sm">
+                    {isBundle && (
+                      <span className="text-[10px] font-semibold tracking-[0.14em] text-[#E2C87B] uppercase">
+                        {formatBundleTypeLabel(product.bundleType)} · {product.includedProductIds?.length || 0} eBooks
+                      </span>
+                    )}
+                    <h2 className="mt-0.5 line-clamp-3 text-[13px] leading-snug font-medium text-[#F5F3EE] transition-colors group-hover:text-[#E2C87B] sm:text-sm">
                       {product.title}
                     </h2>
                     <div className="mt-1.5 flex flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums">
@@ -174,13 +228,18 @@ export function ClassCatalogPage({ classId }: { classId: string }) {
                       </span>
                       {isOnSale && (
                         <span className="text-[11px] text-[#6B6861] line-through sm:text-xs">
-                          {formatInr(product.priceInr)}
+                          {formatInr(comparePrice)}
                         </span>
                       )}
                     </div>
                     {owned ? (
                       <span className="mt-1 text-[10px] font-semibold tracking-[0.14em] text-[#E2C87B] uppercase sm:text-[11px]">
                         IN LIBRARY
+                      </span>
+                    ) : isBundle && (product.savingsInr || 0) > 0 ? (
+                      <span className="mt-1 text-[10px] font-semibold tracking-[0.12em] text-emerald-400 uppercase sm:text-[11px]">
+                        SAVE {formatInr(product.savingsInr || 0)}
+                        {(product.discountPercent || 0) > 0 ? ` (${product.discountPercent}% OFF)` : ''}
                       </span>
                     ) : isOnSale ? (
                       <span className="mt-1 text-[10px] font-semibold tracking-[0.14em] text-emerald-400 uppercase sm:text-[11px]">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Archive, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, Archive, Package, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { AdminLayout } from '../../components/AdminLayout';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { OrderStatusText } from '../../components/StatusLabel';
@@ -12,6 +12,8 @@ import type { PublicProduct, StoreClass, StoreSubject } from '../../shared/types
 interface AdminProductRow extends PublicProduct {
   ordersCount: number;
   entitlementsCount: number;
+  bundleCount?: number;
+  usedInBundleTitles?: string[];
   canDelete: boolean;
 }
 
@@ -385,6 +387,13 @@ export function AdminProductsPage() {
             </button>
           )}
           <Link
+            to="/admin/bundles"
+            className="inline-flex min-h-[40px] items-center gap-2 border border-[#27272A] px-4 text-xs font-medium text-[#E2C87B] hover:border-[#C9A44C]"
+          >
+            <Package className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Combos &amp; Bundles</span>
+          </Link>
+          <Link
             to="/admin/products/new"
             className="inline-flex min-h-[40px] items-center gap-2 bg-[#C9A44C] px-4 text-xs font-semibold text-[#0A0A0B] hover:bg-[#D8B863]"
           >
@@ -468,6 +477,14 @@ export function AdminProductsPage() {
                       {p.category}
                       {p.ordersCount > 0 ? ` · ${p.ordersCount} order(s)` : ''}
                     </p>
+                    {(p.bundleCount || 0) > 0 && (
+                      <p
+                        className="mt-0.5 text-[11px] text-[#E2C87B]"
+                        title={(p.usedInBundleTitles || []).join(', ')}
+                      >
+                        Used in {p.bundleCount} bundle{p.bundleCount === 1 ? '' : 's'}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-4 text-xs text-[#D8D4C9] whitespace-nowrap">
                     {classes.find((c) => c.id === p.classId)?.name || p.classId}

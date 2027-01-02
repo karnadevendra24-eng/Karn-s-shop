@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildUpiUri,
+  detectCartOverlaps,
+  evaluateCouponForCart,
   evaluateCouponForProduct,
+  getBundlePricingSummary,
   getEffectivePriceInr,
+  getProductEntitledIds,
   hasAdminPermission,
   isUpiPaymentConfigured,
   isValidUpiId,
@@ -192,3 +196,127 @@ test('isUpiPaymentConfigured requires uploaded QR, valid UPI ID, and payee name'
     true
   );
 });
+
+test('getBundlePricingSummary calculates combined price, savings, and discount percentage', () => {
+  const duo = getBundlePricingSummary(109, [
+    { priceInr: 69, salePriceInr: null },
+    { priceInr: 69, salePriceInr: null },
+  ]);
+  assert.equal(duo.combinedPriceInr, 138);
+  assert.equal(duo.sellingPriceInr, 109);
+  assert.equal(duo.savingsInr, 29);
+  assert.equal(duo.discountPercent, 21);
+
+  const saleIncluded = getBundlePricingSummary(99, [
+    { priceInr: 69, salePriceInr: 59 },
+    { priceInr: 69, salePriceInr: null },
+  ]);
+  assert.equal(saleIncluded.combinedPriceInr, 128);
+  assert.equal(saleIncluded.savingsInr, 29);
+
+  const higherBundle = getBundlePricingSummary(200, [
+    { priceInr: 69, salePriceInr: null },
+    { priceInr: 69, salePriceInr: null },
+  ]);
+  assert.equal(higherBundle.savingsInr, 0);
+  assert.equal(higherBundle.discountPercent, 0);
+});
+
+test('getProductEntitledIds returns deduplicated individual eBook IDs for ebooks and bundles', () => {
+  assert.deepEqual(
+    getProductEntitledIds({ id: 'math', productType: 'EBOOK', includedProductIds: [] }),
+    ['math']
+  );
+  assert.deepEqual(
+    getProductEntitledIds({
+      id: 'duo-1',
+      productType: 'BUNDLE',
+      includedProductIds: ['math', 'sci', 'math'],
+    }),
+    ['math', 'sci']
+  );
+});
+
+test('detectCartOverlaps detects bundle vs individual and bundle vs bundle conflicts', () => {
+  const titles = new Map([
+    ['math', 'Mathematics'],
+    ['sci', 'Science'],
+    ['hacks', 'Exam Hacks'],
+    ['duo-ms', 'Math + Science Duo Pack'],
+    ['trio-msh', 'Complete Trio Pack'],
+  ]);
+
+  const noOverlap = detectCartOverlaps(
+    [
+      { id: 'math', title: 'Mathematics', productType: 'EBOOK' },
+      { id: 'sci', title: 'Science', productType: 'EBOOK' },
+      { id: 'hacks', title: 'Exam Hacks', productType: 'EBOOK' },
+    ],
+    titles
+  );
+  assert.equal(noOverlap.length, 0);
+
+  const bundleVsIndiv = detectCartOverlaps(
+    [
+      { id: 'duo-ms', title: 'Math + Science Duo Pack', productType: 'BUNDLE', includedProductIds: ['math', 'sci'] },
+      { id: 'math', title: 'Mathematics', productType: 'EBOOK' },
+      { id: 'hacks', title: 'Exam Hacks', productType: 'EBOOK' },
+    ],
+    titles
+  );
+  assert.equal(bundleVsIndiv.length, 1);
+  assert.equal(bundleVsIndiv[0].type, 'BUNDLE_VS_INDIVIDUAL');
+  assert.equal(bundleVsIndiv[0].sourceProductId, 'duo-ms');
+  assert.equal(bundleVsIndiv[0].conflictingProductId, 'math');
+  assert.deepEqual(bundleVsIndiv[0].overlappingBookIds, ['math']);
+
+  const bundleVsBundle = detectCartOverlaps(
+    [
+      { id: 'duo-ms', title: 'Math + Science Duo Pack', productType: 'BUNDLE', includedProductIds: ['math', 'sci'] },
+      { id: 'trio-msh', title: 'Complete Trio Pack', productType: 'BUNDLE', includedProductIds: ['math', 'sci', 'hacks'] },
+    ],
+    titles
+  );
+  assert.equal(bundleVsBundle.length, 1);
+  assert.equal(bundleVsBundle[0].type, 'BUNDLE_VS_BUNDLE');
+  assert.deepEqual(bundleVsBundle[0].overlappingBookIds, ['math', 'sci']);
+});
+
+test('evaluateCouponForCart handles multi-product subtotal, class scope, and caps', () => {
+  const items = [
+    { id: 'math', classId: 'class-9', priceInr: 69, salePriceInr: null },
+    { id: 'sci', classId: 'class-9', priceInr: 69, salePriceInr: null },
+    { id: 'hacks', classId: 'class-10', priceInr: 29, salePriceInr: null },
+  ];
+
+  // Full cart subtotal = 167
+  const allScope = evaluateCouponForCart({
+    coupon: makeCoupon({ discountType: 'FIXED', discountValue: 20, minCartAmountInr: 150 }),
+    items,
+    customerRedemptionCount: 0,
+  });
+  assert.equal(allScope.valid, true);
+  assert.equal(allScope.subtotalInr, 167);
+  assert.equal(allScope.discountInr, 20);
+  assert.equal(allScope.finalAmountInr, 147);
+
+  // Class-scoped percent discount only applies to eligible class-9 subtotal (138)
+  const classScope = evaluateCouponForCart({
+    coupon: makeCoupon({ discountType: 'PERCENT', discountValue: 10, scope: 'CLASSES', eligibleClassIds: ['class-9'] }),
+    items,
+    customerRedemptionCount: 0,
+  });
+  assert.equal(classScope.valid, true);
+  assert.equal(classScope.subtotalInr, 167);
+  assert.equal(classScope.discountInr, 13.8);
+  assert.equal(classScope.finalAmountInr, 153.2);
+
+  // Empty cart rejected
+  const emptyRes = evaluateCouponForCart({
+    coupon: makeCoupon(),
+    items: [],
+    customerRedemptionCount: 0,
+  });
+  assert.equal(emptyRes.valid, false);
+});
+

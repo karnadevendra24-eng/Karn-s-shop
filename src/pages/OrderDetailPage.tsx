@@ -4,7 +4,7 @@ import { CustomerLayout } from '../components/Layout';
 import { OrderStatusText } from '../components/StatusLabel';
 import { apiFetch, ApiError } from '../lib/api';
 import { Link } from '../lib/router';
-import { formatDateTimeIn, formatInr, isValidUtr } from '../shared/pricing';
+import { formatBundleTypeLabel, formatDateTimeIn, formatInr, isValidUtr } from '../shared/pricing';
 import type { OrderRecord, PaymentSubmissionRecord, PublicProduct } from '../shared/types';
 
 interface OrderDetailPayload {
@@ -385,6 +385,53 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                     </button>
                   </form>
                 </div>
+              </div>
+            )}
+
+            {/* Items Breakdown (supports multi-product & bundle orders) */}
+            {Array.isArray(order.items) && order.items.length > 0 && (
+              <div className="border border-[#27272A] bg-[#121214] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-lg font-semibold text-[#F5F3EE]">
+                    Order Items ({order.items.length})
+                  </h2>
+                  <span className="text-xs text-[#E2C87B]">
+                    Unlocks {order.entitledProductIds?.length || order.items.length} eBook
+                    {(order.entitledProductIds?.length || order.items.length) === 1 ? '' : 's'} in My Library
+                  </span>
+                </div>
+                <ul className="mt-4 divide-y divide-[#27272A]">
+                  {order.items.map((item) => (
+                    <li key={item.productId} className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <p className="text-xs font-medium text-[#E2C87B]">
+                          {item.productType === 'BUNDLE'
+                            ? formatBundleTypeLabel(item.bundleType)
+                            : 'Individual eBook'}
+                        </p>
+                        <p className="text-sm font-medium text-[#F5F3EE]">{item.title}</p>
+                        {item.productType === 'BUNDLE' &&
+                          Array.isArray(item.includedTitles) &&
+                          item.includedTitles.length > 0 && (
+                            <p className="mt-1 text-xs text-[#A19E95]">
+                              Includes: {item.includedTitles.join(' · ')}
+                            </p>
+                          )}
+                      </div>
+                      <div className="shrink-0 text-left sm:text-right tabular-nums">
+                        <p className="text-sm font-semibold text-[#F5F3EE]">
+                          {formatInr(item.unitPriceInr)}
+                        </p>
+                        {item.originalCombinedPriceInr &&
+                          item.originalCombinedPriceInr > item.unitPriceInr && (
+                            <p className="text-xs text-[#6B6861] line-through">
+                              {formatInr(item.originalCombinedPriceInr)}
+                            </p>
+                          )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   QrCode,
   ScrollText,
   Settings,
@@ -30,6 +31,7 @@ interface NavEntry {
 const ADMIN_NAV: NavEntry[] = [
   { label: 'Overview', to: '/admin', icon: LayoutDashboard, permission: 'VIEW_OVERVIEW' },
   { label: 'eBooks', to: '/admin/products', icon: BookOpen, permission: 'MANAGE_PRODUCTS' },
+  { label: 'Combos & Bundles', to: '/admin/bundles', icon: Package, permission: 'MANAGE_PRODUCTS' },
   { label: 'Classes & Subjects', to: '/admin/classes', icon: FolderTree, permission: 'MANAGE_CLASSES' },
   { label: 'Payments', to: '/admin/payments', icon: CreditCard, permission: 'VERIFY_PAYMENTS' },
   { label: 'Orders', to: '/admin/orders', icon: ClipboardList, permission: 'VIEW_ORDERS' },

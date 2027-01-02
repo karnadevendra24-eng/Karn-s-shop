@@ -6,13 +6,14 @@ import {
   GraduationCap,
   Layers,
   Map as MapIcon,
+  Package,
   Tablet,
 } from 'lucide-react';
 import { CustomerLayout } from '../components/Layout';
 import { BookCover } from '../components/BookCover';
 import { apiFetch } from '../lib/api';
 import { Link } from '../lib/router';
-import { formatInr } from '../shared/pricing';
+import { formatBundleTypeLabel, formatInr } from '../shared/pricing';
 import type { PublicProduct, PublicStoreSettings, StoreClass, StoreSubject } from '../shared/types';
 
 export interface StoreBootstrapPayload {
@@ -116,16 +117,25 @@ export function StoreHomePage() {
   }, [data?.products]);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
+  const bundleProducts = useMemo(() => {
+    return (data?.products || []).filter((p) => p.productType === 'BUNDLE');
+  }, [data?.products]);
+
+  const individualProducts = useMemo(() => {
+    return (data?.products || []).filter((p) => p.productType !== 'BUNDLE');
+  }, [data?.products]);
+
   const matchingProducts = useMemo(() => {
-    if (!trimmedQuery) return data?.products || [];
+    if (!trimmedQuery) return individualProducts;
     return (data?.products || []).filter(
       (p) =>
         p.title.toLowerCase().includes(trimmedQuery) ||
         (p.subtitle || '').toLowerCase().includes(trimmedQuery) ||
         p.category.toLowerCase().includes(trimmedQuery) ||
-        p.description.toLowerCase().includes(trimmedQuery)
+        p.description.toLowerCase().includes(trimmedQuery) ||
+        (p.includedProducts || []).some((inc) => inc.title.toLowerCase().includes(trimmedQuery))
     );
-  }, [data?.products, trimmedQuery]);
+  }, [data?.products, individualProducts, trimmedQuery]);
 
   const sortedClasses = useMemo(() => {
     return [...(data?.classes || [])].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -219,7 +229,86 @@ export function StoreHomePage() {
           </>
         )}
 
-        {/* Search Results OR Published eBooks Quick Grid */}
+        {/* Combo & Bundle Packs Showcase */}
+        {!loading && !error && !trimmedQuery && bundleProducts.length > 0 && (
+          <div className="mt-12 border-t border-[#27272A] pt-8">
+            <div className="mb-5 flex items-end justify-between gap-4">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#E2C87B] uppercase">
+                  <Package className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Value Sets</span>
+                </p>
+                <h2 className="mt-1 font-display text-xl font-semibold text-[#F5F3EE] sm:text-2xl">
+                  Combo &amp; Bundle Packs
+                </h2>
+                <p className="mt-1 text-xs text-[#A19E95]">
+                  Save more when you unlock multiple eBooks together in a single order.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+              {bundleProducts.map((bundle) => {
+                const className =
+                  data?.classes.find((c) => c.id === bundle.classId)?.name || 'Combo';
+                const combined = bundle.combinedIndividualPriceInr ?? bundle.effectivePriceInr;
+                const savings = bundle.savingsInr ?? 0;
+                const discountPct = bundle.discountPercent ?? 0;
+                const includedCount = bundle.includedProductIds?.length || 0;
+                const includedOwnedAll =
+                  includedCount > 0 &&
+                  (bundle.includedProductIds || []).every((id) =>
+                    data?.ownedProductIds.includes(id)
+                  );
+
+                return (
+                  <Link
+                    key={bundle.id}
+                    to={`/product/${bundle.id}`}
+                    className="group flex flex-col text-center transition-transform duration-200 hover:-translate-y-0.5"
+                  >
+                    <BookCover
+                      title={bundle.title}
+                      subtitle={bundle.subtitle}
+                      category={formatBundleTypeLabel(bundle.bundleType)}
+                      classNameLabel={className.toUpperCase()}
+                      imageUrl={bundle.coverImageUrl}
+                    />
+                    <div className="mt-2.5 flex flex-1 flex-col items-center px-1 sm:mt-3">
+                      <span className="text-[10px] font-semibold tracking-[0.14em] text-[#E2C87B] uppercase">
+                        {formatBundleTypeLabel(bundle.bundleType)} · {includedCount} eBooks
+                      </span>
+                      <h3 className="mt-1 line-clamp-2 text-[13px] leading-snug font-medium text-[#F5F3EE] transition-colors group-hover:text-[#E2C87B] sm:text-sm">
+                        {bundle.title}
+                      </h3>
+                      <div className="mt-1.5 flex flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums">
+                        <span className="text-[13px] font-semibold text-emerald-400 sm:text-sm">
+                          {formatInr(bundle.effectivePriceInr)}
+                        </span>
+                        {combined > bundle.effectivePriceInr && (
+                          <span className="text-[11px] text-[#6B6861] line-through sm:text-xs">
+                            {formatInr(combined)}
+                          </span>
+                        )}
+                      </div>
+                      {includedOwnedAll ? (
+                        <span className="mt-1 text-[10px] font-semibold tracking-[0.14em] text-[#E2C87B] uppercase sm:text-[11px]">
+                          IN LIBRARY
+                        </span>
+                      ) : savings > 0 ? (
+                        <span className="mt-1 text-[10px] font-semibold tracking-[0.12em] text-emerald-400 uppercase sm:text-[11px]">
+                          SAVE {formatInr(savings)}{discountPct > 0 ? ` (${discountPct}% OFF)` : ''}
+                        </span>
+                      ) : null}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Search Results OR Published Individual eBooks Grid */}
         {!loading && !error && (trimmedQuery || matchingProducts.length > 0) && (
           <div className={trimmedQuery ? '' : 'mt-12 border-t border-[#27272A] pt-8'}>
             <div className="mb-5 flex items-end justify-between gap-4">
@@ -255,11 +344,21 @@ export function StoreHomePage() {
             ) : (
               <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4">
                 {matchingProducts.map((product) => {
-                  const owned = data?.ownedProductIds.includes(product.id);
+                  const isBundle = product.productType === 'BUNDLE';
+                  const owned = isBundle
+                    ? (product.includedProductIds || []).length > 0 &&
+                      (product.includedProductIds || []).every((id) =>
+                        data?.ownedProductIds.includes(id)
+                      )
+                    : data?.ownedProductIds.includes(product.id);
                   const className =
                     data?.classes.find((c) => c.id === product.classId)?.name || 'Academic';
-                  const isOnSale =
-                    product.salePriceInr !== null && product.salePriceInr < product.priceInr;
+                  const comparePrice = isBundle
+                    ? (product.combinedIndividualPriceInr ?? product.priceInr)
+                    : product.priceInr;
+                  const isOnSale = isBundle
+                    ? comparePrice > product.effectivePriceInr
+                    : product.salePriceInr !== null && product.salePriceInr < product.priceInr;
                   return (
                     <Link
                       key={product.id}
@@ -269,12 +368,17 @@ export function StoreHomePage() {
                       <BookCover
                         title={product.title}
                         subtitle={product.subtitle}
-                        category={product.category}
+                        category={isBundle ? formatBundleTypeLabel(product.bundleType) : product.category}
                         classNameLabel={className.toUpperCase()}
                         imageUrl={product.coverImageUrl}
                       />
                       <div className="mt-2.5 flex flex-1 flex-col items-center px-1 sm:mt-3">
-                        <h3 className="line-clamp-3 text-[13px] leading-snug font-medium text-[#F5F3EE] transition-colors group-hover:text-[#E2C87B] sm:text-sm">
+                        {isBundle && (
+                          <span className="text-[10px] font-semibold tracking-[0.14em] text-[#E2C87B] uppercase">
+                            {formatBundleTypeLabel(product.bundleType)} · {product.includedProductIds?.length || 0} eBooks
+                          </span>
+                        )}
+                        <h3 className="mt-0.5 line-clamp-3 text-[13px] leading-snug font-medium text-[#F5F3EE] transition-colors group-hover:text-[#E2C87B] sm:text-sm">
                           {product.title}
                         </h3>
                         <div className="mt-1.5 flex flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums">
@@ -287,13 +391,17 @@ export function StoreHomePage() {
                           </span>
                           {isOnSale && (
                             <span className="text-[11px] text-[#6B6861] line-through sm:text-xs">
-                              {formatInr(product.priceInr)}
+                              {formatInr(comparePrice)}
                             </span>
                           )}
                         </div>
                         {owned ? (
                           <span className="mt-1 text-[10px] font-semibold tracking-[0.14em] text-[#E2C87B] uppercase sm:text-[11px]">
                             IN LIBRARY
+                          </span>
+                        ) : isBundle && (product.savingsInr || 0) > 0 ? (
+                          <span className="mt-1 text-[10px] font-semibold tracking-[0.12em] text-emerald-400 uppercase sm:text-[11px]">
+                            SAVE {formatInr(product.savingsInr || 0)}
                           </span>
                         ) : isOnSale ? (
                           <span className="mt-1 text-[10px] font-semibold tracking-[0.14em] text-emerald-400 uppercase sm:text-[11px]">

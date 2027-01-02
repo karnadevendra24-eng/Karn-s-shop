@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { Menu, Search, ShoppingCart, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { Link, useRouter } from '../lib/router';
 
 export function CustomerLayout({
@@ -15,6 +16,7 @@ export function CustomerLayout({
   onSearchChange?: (q: string) => void;
 }) {
   const { publicInfo, user } = useAuth();
+  const { itemCount } = useCart();
   const { pathname, navigate } = useRouter();
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -27,6 +29,7 @@ export function CustomerLayout({
   const navItems = [
     { label: 'Store', to: '/' },
     { label: 'Classes', to: '/class/class-9' },
+    { label: itemCount > 0 ? `Cart (${itemCount})` : 'Cart', to: '/cart' },
     { label: 'Orders', to: '/orders' },
     { label: 'Library', to: '/library' },
     { label: 'Contact', to: '/contact' },
@@ -112,11 +115,16 @@ export function CustomerLayout({
               {searchOpen ? <X className="h-4.5 w-4.5" /> : <Search className="h-5 w-5 stroke-[1.75]" />}
             </button>
             <Link
-              to="/orders"
-              aria-label="Orders and purchases"
-              className="flex h-10 w-9 items-center justify-center text-[#F5F3EE] transition-colors hover:text-[#E2C87B]"
+              to="/cart"
+              ariaLabel={`Shopping cart, ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+              className="relative flex h-10 w-9 items-center justify-center text-[#F5F3EE] transition-colors hover:text-[#E2C87B]"
             >
-              <ShoppingBag className="h-5 w-5 stroke-[1.75]" />
+              <ShoppingCart className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
+              {itemCount > 0 && (
+                <span className="absolute top-1.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C9A44C] px-1 text-[10px] font-bold leading-none tabular-nums text-[#0A0A0B]">
+                  {itemCount}
+                </span>
+              )}
             </Link>
           </div>
         </div>
@@ -155,6 +163,18 @@ export function CustomerLayout({
             >
               {searchOpen ? <X className="h-4.5 w-4.5" /> : <Search className="h-4.5 w-4.5" />}
             </button>
+            <Link
+              to="/cart"
+              ariaLabel={`Shopping cart, ${itemCount} item${itemCount === 1 ? '' : 's'}`}
+              className="relative flex h-10 w-10 items-center justify-center text-[#D8D4C9] transition-colors hover:text-[#E2C87B]"
+            >
+              <ShoppingCart className="h-4.5 w-4.5" aria-hidden="true" />
+              {itemCount > 0 && (
+                <span className="absolute top-1 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C9A44C] px-1 text-[10px] font-bold leading-none tabular-nums text-[#0A0A0B]">
+                  {itemCount}
+                </span>
+              )}
+            </Link>
             <Link
               to={user ? '/profile' : '/login'}
               className="inline-flex min-h-[38px] items-center bg-[#C9A44C] px-4 text-xs font-semibold text-[#0A0A0B] transition-colors hover:bg-[#D8B863] whitespace-nowrap shrink-0"

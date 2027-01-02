@@ -13,6 +13,9 @@ interface OverviewPayload {
     paidOrdersCount: number;
     pendingVerificationCount: number;
     publishedProductsCount: number;
+    publishedBundlesCount?: number;
+    bundleOrdersCount?: number;
+    bundleRevenueInr?: number;
     totalCustomersCount: number;
     confirmedRevenueInr: number;
     pendingAmountNotRevenueInr: number;
@@ -119,11 +122,18 @@ export function AdminOverviewPage() {
               </p>
             </div>
             <div className="border border-[#27272A] bg-[#121214] p-5">
-              <p className="text-xs text-[#A19E95]">Published eBooks</p>
+              <p className="text-xs text-[#A19E95]">Published Catalog</p>
               <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-[#F5F3EE]">
                 {m?.publishedProductsCount || 0}
               </p>
-              <p className="mt-1 text-xs text-[#A19E95]">Active in customer catalog</p>
+              <p className="mt-1 text-xs text-[#A19E95]">
+                eBooks · {m?.publishedBundlesCount || 0} bundle{(m?.publishedBundlesCount || 0) === 1 ? '' : 's'}
+              </p>
+              {(m?.bundleOrdersCount || 0) > 0 && (
+                <p className="mt-1 text-[11px] text-[#E2C87B]">
+                  {m?.bundleOrdersCount} bundle order(s) · {formatInr(m?.bundleRevenueInr || 0)}
+                </p>
+              )}
             </div>
             <div className="border border-[#27272A] bg-[#121214] p-5">
               <p className="text-xs text-[#A19E95]">Customers</p>

@@ -4,10 +4,15 @@ import { AdminLayout } from '../../components/AdminLayout';
 import { OrderStatusText } from '../../components/StatusLabel';
 import { apiFetch, ApiError, apiUrl } from '../../lib/api';
 import { formatDateTimeIn, formatInr } from '../../shared/pricing';
-import type { OrderRecord, PaymentSubmissionRecord } from '../../shared/types';
+import type { OrderItemSnapshot, OrderRecord, PaymentSubmissionRecord } from '../../shared/types';
+
+interface AdminPaymentRow extends PaymentSubmissionRecord {
+  orderItems?: OrderItemSnapshot[];
+  entitledTitles?: string[];
+}
 
 export function AdminPaymentsPage() {
-  const [submissions, setSubmissions] = useState<PaymentSubmissionRecord[]>([]);
+  const [submissions, setSubmissions] = useState<AdminPaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -19,7 +24,7 @@ export function AdminPaymentsPage() {
   const load = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const res = await apiFetch<{ submissions: PaymentSubmissionRecord[] }>('/api/admin/payments');
+      const res = await apiFetch<{ submissions: AdminPaymentRow[] }>('/api/admin/payments');
       setSubmissions(res.submissions);
       setError('');
     } catch (err) {
@@ -108,6 +113,11 @@ export function AdminPaymentsPage() {
                   <h2 className="font-display text-xl font-semibold text-[#F5F3EE]">
                     {sub.productTitle} — <span className="tabular-nums">{formatInr(sub.amountInr)}</span>
                   </h2>
+                  {Array.isArray(sub.entitledTitles) && sub.entitledTitles.length > 1 && (
+                    <p className="text-xs text-[#E2C87B]">
+                      Unlocks {sub.entitledTitles.length} eBooks: {sub.entitledTitles.join(' · ')}
+                    </p>
+                  )}
                   <p className="text-xs text-[#A19E95]">
                     Customer: <span className="text-[#F5F3EE]">{sub.userEmail}</span> · Submitted{' '}
                     {formatDateTimeIn(sub.createdAt)}
@@ -291,7 +301,16 @@ export function AdminOrdersPage() {
                 <tr key={o.id} className="hover:bg-[#121214]/50">
                   <td className="px-4 py-3.5 font-mono text-xs text-[#E2C87B] whitespace-nowrap">{o.orderRef}</td>
                   <td className="px-4 py-3.5 text-xs text-[#D8D4C9]">{o.userEmail}</td>
-                  <td className="px-4 py-3.5 text-xs text-[#F5F3EE]">{o.productTitle}</td>
+                  <td className="px-4 py-3.5 text-xs text-[#F5F3EE]">
+                    <p>{o.productTitle}</p>
+                    {(o.items && o.items.length > 1) ||
+                    (o.entitledProductIds && o.entitledProductIds.length > 1) ? (
+                      <p className="mt-0.5 text-[11px] text-[#E2C87B]">
+                        {o.items?.length || 1} item{(o.items?.length || 1) === 1 ? '' : 's'} · Unlocks{' '}
+                        {o.entitledProductIds?.length || o.items?.length || 1} eBooks
+                      </p>
+                    ) : null}
+                  </td>
                   <td className="px-4 py-3.5 text-xs tabular-nums text-[#F5F3EE] whitespace-nowrap">
                     {formatInr(o.finalAmountInr)}
                     {o.couponCode && <span className="ml-1 text-[#A19E95]">({o.couponCode})</span>}

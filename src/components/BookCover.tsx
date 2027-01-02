@@ -54,12 +54,25 @@ export function BookCover({
 
   if (!normalizedUrl) {
     return (
-      <div className="relative flex aspect-[3/4] w-full flex-col items-center justify-center border border-[#27272A] bg-[#141416] p-4 text-center">
-        <BookOpen className="h-8 w-8 stroke-[1.25] text-[#C9A44C]/60" aria-hidden="true" />
-        <p className="mt-2.5 text-[11px] font-medium text-[#A19E95]">No cover uploaded</p>
-        <p className="mt-1 line-clamp-2 font-display text-sm font-semibold text-[#F5F3EE]">
-          {title}
-        </p>
+      <div
+        role="img"
+        aria-label={`${title} (no cover uploaded)`}
+        className={`relative flex aspect-[3/4] w-full flex-col items-center justify-center overflow-hidden border border-[#27272A] bg-[#141416] text-center ${
+          compact ? 'p-2' : 'p-4'
+        }`}
+      >
+        <BookOpen
+          className={`${compact ? 'h-5 w-5' : 'h-8 w-8'} shrink-0 stroke-[1.25] text-[#C9A44C]/60`}
+          aria-hidden="true"
+        />
+        {!compact && (
+          <>
+            <p className="mt-2.5 text-[11px] font-medium text-[#A19E95]">No cover uploaded</p>
+            <p className="mt-1 line-clamp-2 font-display text-sm font-semibold text-[#F5F3EE]">
+              {title}
+            </p>
+          </>
+        )}
       </div>
     );
   }
@@ -77,13 +90,19 @@ export function BookCover({
         <div
           role="img"
           aria-label={`${title} cover failed to load`}
-          className="flex h-full w-full flex-col items-center justify-center bg-[#141416] p-4 text-center"
+          className={`flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#141416] text-center ${
+            compact ? 'p-2' : 'p-4'
+          }`}
         >
-          <AlertCircle className="h-7 w-7 text-amber-400" aria-hidden="true" />
-          <p className="mt-2.5 text-xs font-medium text-amber-300">Cover failed to load</p>
-          <p className="mt-1 line-clamp-2 font-display text-sm font-semibold text-[#F5F3EE]">
-            {title}
-          </p>
+          <AlertCircle className={`${compact ? 'h-4 w-4' : 'h-7 w-7'} shrink-0 text-amber-400`} aria-hidden="true" />
+          {!compact && (
+            <>
+              <p className="mt-2.5 text-xs font-medium text-amber-300">Cover failed to load</p>
+              <p className="mt-1 line-clamp-2 font-display text-sm font-semibold text-[#F5F3EE]">
+                {title}
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <img

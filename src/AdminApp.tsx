@@ -6,6 +6,7 @@ import type { AdminPermission } from './shared/types';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import { AdminNewProductPage, AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminBundlesPage } from './pages/admin/AdminBundlesPage';
 import { AdminClassesPage } from './pages/admin/AdminClassesPage';
 import { AdminOrdersPage, AdminPaymentsPage } from './pages/admin/AdminPaymentsOrdersPage';
 import { AdminCouponsPage } from './pages/admin/AdminCouponsPage';
@@ -80,6 +81,13 @@ function AdminRoutes() {
     return (
       <RequireAdmin permission="MANAGE_PRODUCTS">
         <AdminProductsPage />
+      </RequireAdmin>
+    );
+  }
+  if (normalized === '/admin/bundles') {
+    return (
+      <RequireAdmin permission="MANAGE_PRODUCTS">
+        <AdminBundlesPage />
       </RequireAdmin>
     );
   }

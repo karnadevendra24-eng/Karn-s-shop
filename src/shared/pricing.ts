@@ -1,8 +1,11 @@
 import type {
   AdminPermission,
   AdminProfile,
+  BundleType,
+  CartOverlap,
   CouponRecord,
   ProductRecord,
+  ProductType,
   StoreSettings,
 } from './types';
 
@@ -51,10 +54,144 @@ export interface CouponEvaluationResult {
   finalAmountInr: number;
 }
 
-export function evaluateCouponForProduct(input: CouponEvaluationInput): CouponEvaluationResult {
-  const { coupon, product, customerRedemptionCount } = input;
+export function normalizeProductType(
+  product: Pick<ProductRecord, 'productType'> | null | undefined
+): ProductType {
+  return product?.productType === 'BUNDLE' ? 'BUNDLE' : 'EBOOK';
+}
+
+export function formatBundleTypeLabel(bundleType: BundleType | null | undefined): string {
+  switch (bundleType) {
+    case 'DUO':
+      return 'DUO PACK';
+    case 'TRIO':
+      return 'TRIO PACK';
+    case 'COMBO':
+      return 'COMBO PACK';
+    case 'COMPLETE_SET':
+      return 'COMPLETE BOOK SET';
+    case 'CUSTOM':
+      return 'CUSTOM BUNDLE';
+    default:
+      return 'COMBO PACK';
+  }
+}
+
+export function getProductEntitledIds(
+  product: Pick<ProductRecord, 'id' | 'productType' | 'includedProductIds'>
+): string[] {
+  if (normalizeProductType(product) === 'BUNDLE') {
+    const ids = Array.isArray(product.includedProductIds) ? product.includedProductIds : [];
+    return Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.trim().length > 0)));
+  }
+  return [product.id];
+}
+
+export interface BundlePricingSummary {
+  combinedPriceInr: number;
+  sellingPriceInr: number;
+  savingsInr: number;
+  discountPercent: number;
+}
+
+export function getBundlePricingSummary(
+  bundlePriceInr: number,
+  includedProducts: Array<Pick<ProductRecord, 'priceInr' | 'salePriceInr'>>
+): BundlePricingSummary {
+  const combinedPriceInr = roundCurrency(
+    includedProducts.reduce((sum, item) => sum + getEffectivePriceInr(item), 0)
+  );
+  const sellingPriceInr = roundCurrency(Math.max(0, Number.isFinite(bundlePriceInr) ? bundlePriceInr : 0));
+  const savingsInr = roundCurrency(Math.max(0, combinedPriceInr - sellingPriceInr));
+  const discountPercent =
+    combinedPriceInr > 0 ? Math.round((savingsInr / combinedPriceInr) * 100) : 0;
+  return {
+    combinedPriceInr,
+    sellingPriceInr,
+    savingsInr,
+    discountPercent,
+  };
+}
+
+export function detectCartOverlaps(
+  items: Array<Pick<ProductRecord, 'id' | 'title' | 'productType' | 'includedProductIds'>>,
+  titleById?: Map<string, string>
+): CartOverlap[] {
+  const overlaps: CartOverlap[] = [];
+  const lookupTitle = (id: string) =>
+    titleById?.get(id) || items.find((i) => i.id === id)?.title || id;
+
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i];
+      const b = items[j];
+      const typeA = normalizeProductType(a);
+      const typeB = normalizeProductType(b);
+      const entA = getProductEntitledIds(a);
+      const entB = new Set(getProductEntitledIds(b));
+      const shared = entA.filter((id) => entB.has(id));
+      if (shared.length === 0) continue;
+
+      const sharedTitles = shared.map(lookupTitle);
+      if (typeA === 'BUNDLE' && typeB === 'EBOOK') {
+        overlaps.push({
+          type: 'BUNDLE_VS_INDIVIDUAL',
+          sourceProductId: a.id,
+          sourceTitle: a.title,
+          sourceProductType: 'BUNDLE',
+          conflictingProductId: b.id,
+          conflictingTitle: b.title,
+          conflictingProductType: 'EBOOK',
+          overlappingBookIds: shared,
+          overlappingBookTitles: sharedTitles,
+          message: `"${b.title}" is already included in "${a.title}". Remove the duplicate before checkout to avoid paying twice.`,
+        });
+      } else if (typeA === 'EBOOK' && typeB === 'BUNDLE') {
+        overlaps.push({
+          type: 'BUNDLE_VS_INDIVIDUAL',
+          sourceProductId: b.id,
+          sourceTitle: b.title,
+          sourceProductType: 'BUNDLE',
+          conflictingProductId: a.id,
+          conflictingTitle: a.title,
+          conflictingProductType: 'EBOOK',
+          overlappingBookIds: shared,
+          overlappingBookTitles: sharedTitles,
+          message: `"${a.title}" is already included in "${b.title}". Remove the duplicate before checkout to avoid paying twice.`,
+        });
+      } else if (typeA === 'BUNDLE' && typeB === 'BUNDLE') {
+        overlaps.push({
+          type: 'BUNDLE_VS_BUNDLE',
+          sourceProductId: a.id,
+          sourceTitle: a.title,
+          sourceProductType: 'BUNDLE',
+          conflictingProductId: b.id,
+          conflictingTitle: b.title,
+          conflictingProductType: 'BUNDLE',
+          overlappingBookIds: shared,
+          overlappingBookTitles: sharedTitles,
+          message: `"${a.title}" and "${b.title}" both include: ${sharedTitles.join(', ')}. Resolve the overlap before checkout.`,
+        });
+      }
+    }
+  }
+
+  return overlaps;
+}
+
+export interface CartCouponEvaluationInput {
+  coupon: CouponRecord;
+  items: Array<Pick<ProductRecord, 'id' | 'classId' | 'priceInr' | 'salePriceInr' | 'productType' | 'includedProductIds'>>;
+  customerRedemptionCount: number;
+  nowIso?: string;
+}
+
+export function evaluateCouponForCart(input: CartCouponEvaluationInput): CouponEvaluationResult {
+  const { coupon, items, customerRedemptionCount } = input;
   const nowMs = input.nowIso ? Date.parse(input.nowIso) : Date.now();
-  const subtotalInr = getEffectivePriceInr(product);
+  const subtotalInr = roundCurrency(
+    items.reduce((sum, item) => sum + getEffectivePriceInr(item), 0)
+  );
 
   const reject = (reason: string): CouponEvaluationResult => ({
     valid: false,
@@ -64,6 +201,9 @@ export function evaluateCouponForProduct(input: CouponEvaluationInput): CouponEv
     finalAmountInr: subtotalInr,
   });
 
+  if (items.length === 0) {
+    return reject('Your cart is empty.');
+  }
   if (!coupon.active) {
     return reject('This coupon code is currently inactive.');
   }
@@ -93,17 +233,33 @@ export function evaluateCouponForProduct(input: CouponEvaluationInput): CouponEv
   ) {
     return reject(`Minimum order amount of ${formatInr(coupon.minCartAmountInr)} is required for this coupon.`);
   }
-  if (coupon.scope === 'CLASSES' && !coupon.eligibleClassIds.includes(product.classId)) {
-    return reject('This coupon does not apply to the selected class.');
-  }
-  if (coupon.scope === 'PRODUCTS' && !coupon.eligibleProductIds.includes(product.id)) {
-    return reject('This coupon does not apply to this eBook.');
+
+  let eligibleSubtotalInr = subtotalInr;
+  if (coupon.scope === 'CLASSES') {
+    const matching = items.filter((item) => coupon.eligibleClassIds.includes(item.classId));
+    if (matching.length === 0) {
+      return reject('This coupon does not apply to the selected class.');
+    }
+    eligibleSubtotalInr = roundCurrency(
+      matching.reduce((sum, item) => sum + getEffectivePriceInr(item), 0)
+    );
+  } else if (coupon.scope === 'PRODUCTS') {
+    const matching = items.filter((item) => {
+      if (coupon.eligibleProductIds.includes(item.id)) return true;
+      return false;
+    });
+    if (matching.length === 0) {
+      return reject('This coupon does not apply to the items in your cart.');
+    }
+    eligibleSubtotalInr = roundCurrency(
+      matching.reduce((sum, item) => sum + getEffectivePriceInr(item), 0)
+    );
   }
 
   let rawDiscount = 0;
   if (coupon.discountType === 'PERCENT') {
     const pct = Math.min(100, Math.max(0, coupon.discountValue));
-    rawDiscount = (subtotalInr * pct) / 100;
+    rawDiscount = (eligibleSubtotalInr * pct) / 100;
   } else {
     rawDiscount = Math.max(0, coupon.discountValue);
   }
@@ -112,8 +268,7 @@ export function evaluateCouponForProduct(input: CouponEvaluationInput): CouponEv
     rawDiscount = Math.min(rawDiscount, coupon.maxDiscountInr);
   }
 
-  // Round discount to whole rupee or 2 decimals cleanly, never exceeding subtotal
-  const boundedDiscount = roundCurrency(Math.min(subtotalInr, Math.max(0, rawDiscount)));
+  const boundedDiscount = roundCurrency(Math.min(eligibleSubtotalInr, Math.max(0, rawDiscount)));
   const finalAmountInr = roundCurrency(Math.max(0, subtotalInr - boundedDiscount));
 
   return {
@@ -122,6 +277,15 @@ export function evaluateCouponForProduct(input: CouponEvaluationInput): CouponEv
     discountInr: boundedDiscount,
     finalAmountInr,
   };
+}
+
+export function evaluateCouponForProduct(input: CouponEvaluationInput): CouponEvaluationResult {
+  return evaluateCouponForCart({
+    coupon: input.coupon,
+    items: [input.product],
+    customerRedemptionCount: input.customerRedemptionCount,
+    nowIso: input.nowIso,
+  });
 }
 
 export function buildUpiUri(params: {

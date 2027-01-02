@@ -195,6 +195,7 @@ function createInitialSeed(): DatabaseSchema {
         createdAt: now,
       },
     ],
+    carts: {},
     meta: {
       version: 1,
       seededAt: now,
@@ -211,7 +212,11 @@ function readDbFromDisk(): DatabaseSchema {
     return seed;
   }
   const raw = fs.readFileSync(STORE_FILE, 'utf8');
-  return JSON.parse(raw) as DatabaseSchema;
+  const parsed = JSON.parse(raw) as DatabaseSchema;
+  if (!parsed.carts || typeof parsed.carts !== 'object') {
+    parsed.carts = {};
+  }
+  return parsed;
 }
 
 function writeDbToDisk(db: DatabaseSchema): void {

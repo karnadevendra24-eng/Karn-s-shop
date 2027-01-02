@@ -69,7 +69,16 @@ export function OrdersPage() {
                     <td className="px-4 py-4 font-mono text-xs text-[#E2C87B] whitespace-nowrap">
                       {order.orderRef}
                     </td>
-                    <td className="px-4 py-4 font-medium text-[#F5F3EE]">{order.productTitle}</td>
+                    <td className="px-4 py-4 font-medium text-[#F5F3EE]">
+                      <p>{order.productTitle}</p>
+                      {(order.items && order.items.length > 1) ||
+                      (order.entitledProductIds && order.entitledProductIds.length > 1) ? (
+                        <p className="mt-0.5 text-[11px] font-normal text-[#A19E95]">
+                          {order.items?.length || 1} item{(order.items?.length || 1) === 1 ? '' : 's'} ·{' '}
+                          Unlocks {order.entitledProductIds?.length || order.items?.length || 1} eBooks
+                        </p>
+                      ) : null}
+                    </td>
                     <td className="px-4 py-4 tabular-nums text-[#F5F3EE] whitespace-nowrap">
                       {formatInr(order.finalAmountInr)}
                     </td>

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
 import { matchRoute, RouterProvider, useRouter } from './lib/router';
 import { hasAdminPermission } from './shared/pricing';
 import type { AdminPermission } from './shared/types';
@@ -7,6 +8,7 @@ import { ForgotPasswordPage, LoginPage, SignupPage } from './pages/AuthPages';
 import { StoreHomePage } from './pages/StoreHomePage';
 import { ClassCatalogPage } from './pages/ClassCatalogPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
+import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
 import { OrdersPage } from './pages/OrdersPage';
@@ -16,6 +18,7 @@ import { PolicyPage } from './pages/PolicyPages';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import { AdminNewProductPage, AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminBundlesPage } from './pages/admin/AdminBundlesPage';
 import { AdminClassesPage } from './pages/admin/AdminClassesPage';
 import { AdminOrdersPage, AdminPaymentsPage } from './pages/admin/AdminPaymentsOrdersPage';
 import { AdminCouponsPage } from './pages/admin/AdminCouponsPage';
@@ -121,6 +124,13 @@ function AppRoutes() {
       </RequireAdmin>
     );
   }
+  if (pathname === '/admin/bundles') {
+    return (
+      <RequireAdmin permission="MANAGE_PRODUCTS">
+        <AdminBundlesPage />
+      </RequireAdmin>
+    );
+  }
   if (pathname === '/admin/classes') {
     return (
       <RequireAdmin permission="MANAGE_CLASSES">
@@ -209,6 +219,20 @@ function AppRoutes() {
       </RequireCustomer>
     );
   }
+  if (pathname === '/cart') {
+    return (
+      <RequireCustomer>
+        <CartPage />
+      </RequireCustomer>
+    );
+  }
+  if (pathname === '/checkout') {
+    return (
+      <RequireCustomer>
+        <CheckoutPage mode="cart" />
+      </RequireCustomer>
+    );
+  }
   const checkoutMatch = matchRoute('/checkout/:productId', pathname);
   if (checkoutMatch) {
     return (
@@ -259,7 +283,9 @@ export default function App() {
   return (
     <RouterProvider>
       <AuthProvider>
-        <AppRoutes />
+        <CartProvider>
+          <AppRoutes />
+        </CartProvider>
       </AuthProvider>
     </RouterProvider>
   );

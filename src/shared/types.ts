@@ -52,6 +52,8 @@ export type OrderStatus =
   | 'REFUNDED';
 
 export type ProductStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type ProductType = 'EBOOK' | 'BUNDLE';
+export type BundleType = 'DUO' | 'TRIO' | 'COMBO' | 'COMPLETE_SET' | 'CUSTOM';
 export type CouponDiscountType = 'PERCENT' | 'FIXED';
 export type CouponScope = 'ALL' | 'CLASSES' | 'PRODUCTS';
 export type PaymentSubmissionStatus = 'PENDING_VERIFICATION' | 'APPROVED' | 'REJECTED';
@@ -129,6 +131,9 @@ export interface StoreSubject {
 
 export interface ProductRecord {
   id: string;
+  productType?: ProductType;
+  bundleType?: BundleType | null;
+  includedProductIds?: string[];
   title: string;
   slug: string;
   subtitle: string;
@@ -151,8 +156,28 @@ export interface ProductRecord {
   updatedAt: string;
 }
 
+export interface IncludedProductSummary {
+  id: string;
+  title: string;
+  classId: string;
+  subjectId: string | null;
+  category: string;
+  priceInr: number;
+  effectivePriceInr: number;
+  coverImageUrl: string;
+  hasPdfFile: boolean;
+  status: ProductStatus;
+}
+
 export interface PublicProduct {
   id: string;
+  productType: ProductType;
+  bundleType: BundleType | null;
+  includedProductIds: string[];
+  includedProducts?: IncludedProductSummary[];
+  combinedIndividualPriceInr?: number;
+  savingsInr?: number;
+  discountPercent?: number;
   title: string;
   slug: string;
   subtitle: string;
@@ -207,6 +232,38 @@ export interface CouponRedemptionRecord {
   createdAt: string;
 }
 
+export interface OrderItemSnapshot {
+  productId: string;
+  title: string;
+  productType: ProductType;
+  bundleType: BundleType | null;
+  classId: string;
+  unitPriceInr: number;
+  originalCombinedPriceInr?: number;
+  quantity: number;
+  includedProductIds: string[];
+  includedTitles?: string[];
+}
+
+export interface CartItemRecord {
+  productId: string;
+  quantity: 1;
+  addedAt: string;
+}
+
+export interface CartOverlap {
+  type: 'BUNDLE_VS_INDIVIDUAL' | 'BUNDLE_VS_BUNDLE';
+  sourceProductId: string;
+  sourceTitle: string;
+  sourceProductType: ProductType;
+  conflictingProductId: string;
+  conflictingTitle: string;
+  conflictingProductType: ProductType;
+  overlappingBookIds: string[];
+  overlappingBookTitles: string[];
+  message: string;
+}
+
 export interface OrderRecord {
   id: string;
   orderRef: string;
@@ -215,6 +272,8 @@ export interface OrderRecord {
   productId: string;
   productTitle: string;
   classId: string;
+  items?: OrderItemSnapshot[];
+  entitledProductIds?: string[];
   subtotalInr: number;
   discountInr: number;
   finalAmountInr: number;
@@ -367,6 +426,7 @@ export interface DatabaseSchema {
   downloadLogs: DownloadLogRecord[];
   settings: StoreSettings;
   auditLogs: AuditLogRecord[];
+  carts?: Record<string, CartItemRecord[]>;
   meta: {
     version: number;
     seededAt: string | null;
